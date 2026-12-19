@@ -1,0 +1,629 @@
+"use client"
+
+import {
+  ChevronDown,
+  Download,
+  FolderOpen,
+  Circle,
+  Eye,
+  Grid3x3,
+  LayoutGrid,
+  Hand,
+  Hash,
+  ImagePlus,
+  Keyboard,
+  MessageSquare,
+  Minus,
+  Monitor,
+  Moon,
+  Scaling,
+  Search,
+  Section,
+  Shapes,
+  MonitorSmartphone,
+  MousePointer2,
+  MoveUpRight,
+  PanelLeft,
+  Pencil,
+  Play,
+  Ruler,
+  ScanEye,
+  Square,
+  StickyNote,
+  Sun,
+  Trash2,
+  Type,
+} from "lucide-react"
+import { useTheme } from "next-themes"
+import * as React from "react"
+
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { cn } from "@/lib/utils"
+
+import { publishViewInsets } from "../camera"
+import { pages } from "../pages-store"
+import { CANVAS_ITEMS } from "../registry"
+import { AnnotationsLayer } from "./annotations"
+import {
+  ANNOTATION_COLORS,
+  annotations,
+  type AnnotateTool,
+  type AnnotationColor,
+} from "./annotations-store"
+import { ArrangeMenu } from "./arrange-menu"
+import { CanvasImagesLayer, pickImage } from "./canvas-images"
+import { CanvasImportsLayer } from "./canvas-imports"
+import { CanvasShapesLayer, isShapeTool } from "./canvas-shapes"
+import { CanvasComponentsLayer } from "./canvas-components"
+import { CanvasTextsLayer } from "./canvas-texts"
+import { editor } from "./editor-store"
+import { LeftPanel } from "./left-panel"
+import { MeasureOverlay } from "./measure"
+import { downloadCanvas, openCanvasFile } from "./canvas-file"
+import { CanvasNotice, notify } from "./notice"
+import { Rulers } from "./rulers"
+import { QuickActions, quickActions } from "./quick-actions"
+import { shortcuts, ShortcutsSheet } from "./shortcuts"
+import { ScreenSizes } from "./screen-sizes"
+import { type DrawnKind } from "./shapes-store"
+import { crowded, inset, sides, tools, type DesignTool } from "./tools-store"
+
+/**
+ * The editor's bars, laid out as Figma's: at the bottom centre the tools that
+ * make things — Move (V), Frame (F), Rectangle / Ellipse / Line (R, O, L),
+ * Text (T), Image (I), or the annotation tools — and the Design / Annotate
+ * switch; at the top centre the view: Layers panel, a View menu (Rulers ⇧R,
+ * X-ray X, Screen sizes) and Preview (E), which hands clicks back to the
+ * cards. Editing is otherwise always on. Also mounts the panels and layers
+ * the tools draw: Layers / Assets on the left, measuring, annotations, shapes,
+ * text.
+ */
+export function CanvasTools() {
+  React.useSyncExternalStore(tools.subscribe, tools.getVersion, () => 0)
+  React.useSyncExternalStore(editor.subscribe, editor.getVersion, () => 0)
+  React.useEffect(() => tools.load(), [])
+
+  const itemOfSelection = () =>
+    editor
+      .live()[0]
+      ?.closest("[data-canvas-item]")
+      ?.getAttribute("data-canvas-item") ??
+    (pages.showsCards() ? CANVAS_ITEMS[0]?.id : undefined) ??
+    null
+  const design = tools.mode === "design"
+  // Centred between the side panels, or over the window when it doesn't fit
+  // there (the panels then start below it).
+  const gap = crowded(editor.enabled)
+    ? { left: 0, right: 0 }
+    : sides(editor.enabled)
+  const bar = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const el = bar.current
+    if (!el) return
+    const ro = new ResizeObserver(() => tools.setToolbarWidth(el.offsetWidth))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  React.useEffect(() => tools.watchWindow(), [])
+  // Tell the canvas what the panels and bars cover, for Fit all.
+  React.useEffect(() => {
+    const side = sides(editor.enabled)
+    publishViewInsets({
+      left: side.left,
+      right: side.right,
+      // The View bar on top, the tool bar and camera bar below.
+      top: inset() + 44,
+      bottom: 56,
+    })
+  })
+  // Tells the canvas's own bar the editor is here (see canvas-host).
+  React.useEffect(() => {
+    document.documentElement.setAttribute("data-canvas-editor", "")
+    return () => document.documentElement.removeAttribute("data-canvas-editor")
+  }, [])
+
+  return (
+    <>
+      {tools.xray && <style>{XRAY_CSS}</style>}
+      {tools.rulers && <Rulers />}
+      <MeasureOverlay />
+      {tools.sizesItem && <ScreenSizes item={tools.sizesItem} />}
+      <CanvasShapesLayer />
+      <CanvasTextsLayer />
+      <CanvasComponentsLayer />
+      <CanvasImagesLayer />
+      <CanvasImportsLayer />
+      <AnnotationsLayer />
+      <LeftPanel />
+      <ArrangeMenu />
+      <CanvasNotice />
+      <ShortcutsSheet />
+      <QuickActions />
+      <style>{HIDDEN_CSS}</style>
+
+      {/* Top centre: view controls, Figma's top bar. */}
+      <div
+        role="toolbar"
+        aria-label="View"
+        className="fixed z-50 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-border bg-background p-1 shadow-sm"
+        ref={bar}
+        style={{
+          top: inset(),
+          left: `calc(${gap.left}px + (100vw - ${gap.left + gap.right}px) / 2)`,
+        }}
+      >
+        <ToolButton
+          pressed={!!tools.leftPanel}
+          onClick={() => tools.setLeftPanel(tools.leftPanel ? null : "layers")}
+          label="Layers panel"
+        >
+          <PanelLeft />
+        </ToolButton>
+        <ViewMenu
+          onSizes={() =>
+            tools.showSizes(tools.sizesItem ? null : itemOfSelection())
+          }
+        />
+        <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+        <ToolButton
+          pressed={!editor.enabled}
+          onClick={() => editor.setEnabled(!editor.enabled)}
+          label="Preview: click and type in the cards"
+          shortcut="E"
+        >
+          <Play />
+        </ToolButton>
+        <ToolButton
+          pressed={false}
+          onClick={quickActions.open}
+          label="Quick actions: search every tool and command"
+          shortcut="⌘K"
+        >
+          <Search />
+        </ToolButton>
+        <ToolButton
+          pressed={false}
+          onClick={shortcuts.open}
+          label="Keyboard shortcuts"
+          shortcut="?"
+        >
+          <Keyboard />
+        </ToolButton>
+        {design && editor.enabled && (
+          <span className="type-small px-2 whitespace-nowrap text-muted-foreground">
+            {tools.measuring ? "Measuring" : "⌥ measure"}
+          </span>
+        )}
+        {tools.rulers &&
+          (tools.guides.h.length > 0 || tools.guides.v.length > 0) && (
+            <Button variant="ghost" size="sm" onClick={tools.clearGuides}>
+              Clear guides
+            </Button>
+          )}
+      </div>
+
+      {/* Bottom centre: the tools that make things, Figma's tool bar. */}
+      <div
+        role="toolbar"
+        aria-label="Tools"
+        className="fixed bottom-3 z-50 flex -translate-x-1/2 items-center gap-0.5 rounded-[10px] border border-border bg-background p-1 shadow-md"
+        style={{
+          left: `calc(${gap.left}px + (100vw - ${gap.left + gap.right}px) / 2)`,
+        }}
+      >
+        {design ? <DesignTools /> : <AnnotateTools />}
+        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <div
+          role="radiogroup"
+          aria-label="Mode"
+          className="flex rounded-lg bg-muted p-0.5"
+        >
+          {(["design", "annotate"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={tools.mode === m}
+              title={
+                m === "design"
+                  ? "Design: make and change elements"
+                  : "Annotate: leave feedback"
+              }
+              onClick={() => tools.setMode(m)}
+              className={cn(
+                "type-label-sm flex h-7 items-center gap-1.5 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                tools.mode === m
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {m === "design" ? (
+                <Shapes className="size-3.5" />
+              ) : (
+                <MessageSquare className="size-3.5" />
+              )}
+              {m === "design" ? "Design" : "Annotate"}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
+
+const SHAPE_TOOLS: {
+  tool: DrawnKind
+  label: string
+  key: string
+  icon: React.ReactNode
+}[] = [
+  { tool: "rect", label: "Rectangle", key: "R", icon: <Square /> },
+  { tool: "ellipse", label: "Ellipse", key: "O", icon: <Circle /> },
+  {
+    tool: "line",
+    label: "Line",
+    key: "L",
+    icon: <Minus className="-rotate-45" />,
+  },
+]
+
+/** Select, Frame, the shape tools (one button, the rest in its menu), Text, Image. */
+function DesignTools() {
+  // The shape button shows the last one used, as Figma's does.
+  const [lastShape, setLastShape] = React.useState<DrawnKind>("rect")
+  const current =
+    isShapeTool(tools.designTool) && tools.designTool !== "frame"
+      ? tools.designTool
+      : lastShape
+  const shape = SHAPE_TOOLS.find((t) => t.tool === current) ?? SHAPE_TOOLS[0]
+  const pick = (tool: DesignTool) =>
+    tools.setDesignTool(tools.designTool === tool ? "select" : tool)
+  return (
+    <>
+      <ToolButton
+        pressed={tools.designTool === "select"}
+        onClick={() => tools.setDesignTool("select")}
+        label="Move and select"
+        shortcut="V"
+        big
+      >
+        <MousePointer2 />
+      </ToolButton>
+      <ToolButton
+        pressed={tools.designTool === "hand"}
+        onClick={() => pick("hand")}
+        label="Hand: drag to pan (or hold Space)"
+        shortcut="H"
+        big
+      >
+        <Hand />
+      </ToolButton>
+      <ToolButton
+        pressed={tools.designTool === "frame"}
+        onClick={() => pick("frame")}
+        label="Frame: drag to draw a container"
+        shortcut="F"
+        big
+      >
+        <Hash />
+      </ToolButton>
+      <ToolButton
+        pressed={tools.designTool === "section"}
+        onClick={() => pick("section")}
+        label="Section: drag to draw a titled area that organises the canvas"
+        shortcut="⇧S"
+        big
+      >
+        <Section />
+      </ToolButton>
+      <div className="flex items-center">
+        <ToolButton
+          pressed={SHAPE_TOOLS.some((t) => t.tool === tools.designTool)}
+          onClick={() => pick(shape.tool)}
+          label={`${shape.label}: drag to draw`}
+          shortcut={shape.key}
+          big
+        >
+          {shape.icon}
+        </ToolButton>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="More shapes"
+              className="flex h-9 w-4 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <ChevronDown className="size-3" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start" className="min-w-44">
+            {SHAPE_TOOLS.map((t) => (
+              <DropdownMenuItem
+                key={t.tool}
+                onSelect={() => {
+                  setLastShape(t.tool)
+                  tools.setDesignTool(t.tool)
+                }}
+              >
+                {t.icon}
+                {t.label}
+                <DropdownMenuShortcut>{t.key}</DropdownMenuShortcut>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <ToolButton
+        pressed={tools.designTool === "scale"}
+        onClick={() => pick("scale")}
+        label="Scale: resize the selection with its text and spacing"
+        shortcut="K"
+        big
+      >
+        <Scaling />
+      </ToolButton>
+      <ToolButton
+        pressed={tools.designTool === "text"}
+        onClick={() => pick("text")}
+        label="Text: click to add text"
+        shortcut="T"
+        big
+      >
+        <Type />
+      </ToolButton>
+      <ToolButton
+        pressed={false}
+        onClick={pickImage}
+        label="Image: add pictures (or drop or paste them)"
+        shortcut="I"
+        big
+      >
+        <ImagePlus />
+      </ToolButton>
+    </>
+  )
+}
+
+/** Rulers, X-ray, screen sizes and theme: Figma keeps these in its View menu. */
+function ViewMenu({ onSizes }: { onSizes: () => void }) {
+  React.useSyncExternalStore(pages.subscribe, pages.getVersion, () => 0)
+  const { theme, setTheme } = useTheme()
+  const fileInput = React.useRef<HTMLInputElement>(null)
+  const open = async (file: File | undefined) => {
+    if (!file) return
+    if (
+      !window.confirm(
+        "Open this canvas file? It replaces the canvas in this browser — download yours first to keep it."
+      )
+    )
+      return
+    const problem = await openCanvasFile(file)
+    if (problem) notify(problem)
+  }
+  return (
+    <>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        aria-hidden
+        tabIndex={-1}
+        onChange={(e) => {
+          void open(e.target.files?.[0])
+          e.target.value = ""
+        }}
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" aria-label="View options">
+            <Eye />
+            View
+            <ChevronDown className="size-3 text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-52">
+          <DropdownMenuCheckboxItem
+            checked={tools.rulers}
+            onCheckedChange={tools.toggleRulers}
+          >
+            <Ruler />
+            Rulers and guides
+            <DropdownMenuShortcut>⇧R</DropdownMenuShortcut>
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem
+            checked={tools.xray}
+            onCheckedChange={tools.toggleXray}
+          >
+            <ScanEye />
+            X-ray
+            <DropdownMenuShortcut>X</DropdownMenuShortcut>
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem
+            checked={tools.grids}
+            onCheckedChange={tools.toggleGrids}
+          >
+            <Grid3x3 />
+            Layout grids
+            <DropdownMenuShortcut>⇧G</DropdownMenuShortcut>
+          </DropdownMenuCheckboxItem>
+          {/* Only where there are cards written in code (registry.tsx). */}
+          {CANVAS_ITEMS.length > 0 && (
+            <DropdownMenuCheckboxItem
+              checked={pages.current.cards}
+              onCheckedChange={(on) => pages.setCards(pages.current.id, on)}
+            >
+              <LayoutGrid />
+              Code cards on this page
+            </DropdownMenuCheckboxItem>
+          )}
+          <DropdownMenuCheckboxItem
+            checked={!!tools.sizesItem}
+            onCheckedChange={onSizes}
+          >
+            <MonitorSmartphone />
+            Screen sizes
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => void downloadCanvas()}>
+            <Download />
+            Download this page
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
+            <FolderOpen />
+            Open canvas file into this page…
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Theme</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+            <DropdownMenuRadioItem value="light">
+              <Sun />
+              Light
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="dark">
+              <Moon />
+              Dark
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="system">
+              <Monitor />
+              System
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}
+
+const ANNOTATE: {
+  tool: AnnotateTool
+  label: string
+  key: string
+  icon: React.ReactNode
+}[] = [
+  {
+    tool: "select",
+    label: "Select annotations",
+    key: "V",
+    icon: <MousePointer2 />,
+  },
+  { tool: "pen", label: "Pen", key: "P", icon: <Pencil /> },
+  { tool: "arrow", label: "Arrow", key: "A", icon: <MoveUpRight /> },
+  { tool: "box", label: "Box", key: "B", icon: <Square /> },
+  { tool: "note", label: "Note", key: "N", icon: <StickyNote /> },
+]
+
+/** Annotation tools, plus colour and clear while one is in hand. */
+function AnnotateTools() {
+  React.useSyncExternalStore(
+    annotations.subscribe,
+    annotations.getVersion,
+    () => 0
+  )
+  return (
+    <>
+      {ANNOTATE.map((t) => (
+        <ToolButton
+          key={t.tool}
+          pressed={tools.annotate === t.tool}
+          onClick={() => tools.setAnnotate(t.tool)}
+          label={t.label}
+          shortcut={t.key}
+          big
+        >
+          {t.icon}
+        </ToolButton>
+      ))}
+      {tools.annotate && (
+        <>
+          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+          {(Object.keys(ANNOTATION_COLORS) as AnnotationColor[]).map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-label={`Annotation colour: ${c}`}
+              aria-pressed={annotations.color === c}
+              title={c}
+              onClick={() => annotations.setColor(c)}
+              className={cn(
+                "mx-0.5 size-5 rounded-full border-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                annotations.color === c
+                  ? "border-foreground"
+                  : "border-transparent"
+              )}
+              style={{ background: ANNOTATION_COLORS[c] }}
+            />
+          ))}
+          {annotations.list.length > 0 && (
+            <ToolButton
+              pressed={false}
+              onClick={annotations.clear}
+              label="Clear all annotations"
+            >
+              <Trash2 />
+            </ToolButton>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+function ToolButton({
+  pressed,
+  onClick,
+  label,
+  shortcut,
+  big,
+  children,
+}: {
+  pressed: boolean
+  onClick: () => void
+  label: string
+  shortcut?: string
+  /** The bottom tool bar's larger, Figma-sized buttons. */
+  big?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size={big ? "icon" : "sm"}
+      aria-label={label}
+      aria-pressed={pressed}
+      title={shortcut ? `${label} (${shortcut})` : label}
+      onClick={onClick}
+      className={cn(
+        pressed &&
+          (big
+            ? "bg-brand-solid text-brand-solid-foreground hover:bg-brand-solid hover:text-brand-solid-foreground"
+            : "bg-muted text-foreground")
+      )}
+    >
+      {children}
+    </Button>
+  )
+}
+
+// Layers hidden from the Layers panel stay in the page (so Layers lists
+// them) but aren't drawn.
+const HIDDEN_CSS = `[data-canvas-hidden] { display: none !important; }`
+
+// Every tagged preview element outlined, so the structure shows through.
+const XRAY_CSS = `
+[data-canvas-item] [data-src], [data-canvas-copy] [data-src] {
+  outline: 1px solid color-mix(in oklab, var(--brand-from) 70%, transparent);
+  outline-offset: -1px;
+}`

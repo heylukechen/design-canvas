@@ -1,0 +1,183 @@
+# /canvas — design canvas and editor
+
+A pan-and-zoom board of live React card previews, with a Figma-like editor on top. Designers change cards in the browser: they restyle with design tokens, retype text, add shapes, text and images, group and arrange, and bring in elements from other pages or Figma. Every change is recorded and exported as a Markdown change list. A coding agent such as Claude (or a developer) applies that list to the source.
+
+Nothing on the canvas writes to the code by itself. The export is the hand-off.
+
+## Where things live
+
+| Path | What it is |
+| --- | --- |
+| `page.tsx` | The route: `CanvasHost` plus the editor (loaded lazily). |
+| `canvas-host.tsx` | Camera (pan, zoom, fit) and gestures. No editing. With it: `canvas-item.tsx` (a card's frame, copyable name and move handle), `canvas-controls.tsx` (the camera bar; the zoom level opens the zoom menu), `gestures.ts` (scroll and control checks), `camera.ts` (what the host and the editor share: the camera, the editor's insets, what a plain drag means, and the camera moves the editor asks for). |
+| `registry.tsx` | **The list of cards.** Each entry has an `id`, `name`, `render`, position and size. |
+| `previews/` | The card components the registry renders, with mock data only. |
+| `layout-store.ts` | Saved camera and card positions (per page). |
+| `pages-store.ts` | The pages of the canvas, and the prefix each keeps its storage keys under. `use-canvas-items.ts` gives the cards a page shows. |
+| `library.tsx` | The shadcn/ui components the Assets tab can place: id, name, group, import path, props and how each renders and is written as JSX. |
+| `storage-keys.ts` | Every localStorage key and the image database name, in one place. |
+| `tooling/source-tag-loader.cjs` | Turbopack loader that tags every JSX element with `data-src="file:line:col"` and `data-layer="<Tag>"`. Wired in `next.config.ts`. |
+| `editor/` | Everything else. See below. |
+
+### `editor/`
+
+| Area | Files |
+| --- | --- |
+| Shell | `canvas-editor.tsx` (input: select, drag, keys, copy and paste, right-click; the selection outlines and size badge), `canvas-tools.tsx` (bottom tool bar, top View bar), `shortcuts.tsx` (the shortcuts sheet, `?`), `quick-actions.tsx` with `command-rank.ts` (⌘K / ⌘/ search for every command), `screen-sizes.tsx`, `tools-store.ts` (tool, mode, panels, rulers, camera read-out) |
+| Selecting, moving, resizing | `marquee.tsx` (drag on the empty canvas to select), `move.ts` (drag the selection, arrow-key nudge, landing in a frame or card), `snap.ts` with `snap-guides.tsx` (snapping and its guide lines), `handles.tsx` with `resize.ts` (resize handles, line ends, constraints) and `multi-resize.tsx` (a box round several elements or a group), `align.ts` with `align-row.tsx` (align, distribute, Tidy up), `spacing.ts` (smart spacing while dragging and Tidy up's maths), `scale.tsx` with `scale-fields.ts` (the Scale tool), `style-clipboard.ts` (copy and paste properties), `apply-control.ts` (a control's pick onto elements, the opacity keys, clearing edits that fight) with `control-pick.ts`, `hit-order.ts` (which overlapping layer a click picks), `frame-titles.tsx` (a frame's name above it), `entities.ts` (a canvas-made element: its store, element and record) |
+| Edits | `editor-store.ts` (selection, change records, undo and redo, restore and reapply), `edits-storage.ts` (saved records, validated), `controls.ts` (the panel's controls and their CSS), `tokens.ts` (options from `public/design-tokens/tokens.json`), `export.ts` (Markdown change list), `placed-history.ts` (undo for placed elements) |
+| Panels | `left-panel.tsx` (Layers — one list: canvas-made layers in stacking order (top first), then the cards; drag a layer to restack it or move it into a frame or card; rename, lock, hide); `pages-view.tsx` (Pages), `assets-view.tsx` (Assets: the library); `properties-panel.tsx` (panel shell and Properties) with `position-size.tsx`, `placed-extras.tsx` (rotation, constraints, frame, auto layout and component sections, frame presets), `image-section.tsx`, `changes-view.tsx` (Changes, Copy, Save) and `panel-fields.tsx` (token picker, custom values, number fields) |
+| Placed elements | `placed-store.ts` (shared store base, `trackPointer`), `texts-store.ts` with `canvas-texts.tsx`, `shapes-store.ts` with `canvas-shapes.tsx`, `images-store.ts` with `canvas-images.tsx`, `imports-store.ts` with `canvas-imports.tsx`, `components-store.ts` with `canvas-components.tsx` (library components) |
+| Nesting and arranging | `nest.ts` (parent, order, z, hidden and locked fields, plus shared validators), `nesting.ts` (render into a frame, card or the canvas; reapply edits on mount), `auto-layout.ts` (auto layout CSS), `stack.ts` (reordering), `frame-presets.ts`, `arrange.ts` with `arrange-menu.tsx` (group, frame, auto layout, stacking, select all, lock and hide, right-click menu), `clipboard.ts` (⌘C / ⌘V / ⌘D / ⌥-drag) |
+| Bringing things in | `snapshot.ts` (element to reference), `figma-paste.ts` (decodes a Figma ⌘C) |
+| View tools | `measure.tsx` (⌥ distances), `rulers.tsx` (rulers and guides), `annotations.tsx` with `annotations-store.ts` (Annotate mode) |
+| Exporting | `export-image.ts` (a layer as PNG or SVG), `export-actions.ts` (download, copy, notices), `export-section.tsx` (the panel's Export section) |
+| Sharing | `canvas-file.ts` (View → Download this page / Open canvas file into this page…) |
+| Small helpers | `text-edit.ts` (type over text in place), `own-text.ts`, `notice.tsx` (short notices above the tool bar), `use-frame-value.ts` (one shared animation-frame loop for overlays that follow the page) |
+
+## How an edit flows
+
+1. **Tag.** The loader puts `data-src="app/canvas/previews/example-card.tsx:62:10"` on each element, so every element on screen knows its source line.
+2. **Select.** A click on the canvas hits the deepest tagged element under the pointer (`hitElement` in `canvas-editor.tsx`). Previews don't take pointer input while editing, so hover styles don't skew what the panel reads. A drag that starts on the empty canvas draws a selection box (`marquee.tsx`).
+3. **Change.** A panel control (`controls.ts`) turns a token pick into CSS. `editor.apply` sets it as an inline style on **every** element with that `data-src` (the same source line renders them all) and stores a **change record**: src, control, from and to, and the CSS.
+4. **Save.** Records go to localStorage (`edits-storage.ts`), which only accepts known properties and token-shaped values. On load, `editor.restore()` puts them back. Placed elements that mount later get theirs from `usePlacedLayer` (`nesting.ts`).
+5. **Export.** Changes → Copy (or Save in dev) produces Markdown: one section per source line, plus sections for new texts, shapes and images, references and notes. Paste it to Claude (or any coding agent) to apply in code with design-system classes.
+
+## Placed elements
+
+Text, shapes (rectangle, ellipse, line, frame, group), images and references are **made on the canvas**. They aren't in the code yet.
+
+- Each kind is a `PlacedStore` (`placed-store.ts`). That's a validated list under one localStorage key, with `add`, `update`, `move` and `remove`. `add` refuses, with a notice, when the store is full, and a failed save says so.
+- **Undo:** every saved change to a placed store becomes one step on the editor's undo stack (`placed-history.ts`). Style and text undo entries name their element by source line and position, not by node, so they still reach an element that has remounted (grouped, pasted). A step is a snapshot of all four lists plus the edits on placed elements, taken before and after. Changes made in one go, like a group or a paste, are one step. A deleted image keeps its file until the next visit, so undo can bring it back.
+- Each renders as a tagged element with a made-up source line, so the editor treats it like a card's element:
+
+  | Kind | `data-src` | Marker attribute | Limit |
+  | --- | --- | --- | --- |
+  | Text | `canvas-text/<id>.tsx:1:1` | `data-canvas-text` | 200 |
+  | Shape, frame, group | `canvas-shape/<id>.tsx:1:1` | `data-canvas-shape`, `data-kind` | 300 |
+  | Image | `canvas-image/<id>.tsx:1:1` | `data-canvas-image` | 100 |
+  | Reference | `canvas-import/<id>.tsx:1:1` (inside it: `canvas-import/<id>/<original src>`) | `data-canvas-import` | 30 |
+  | Component | `canvas-component/<id>.tsx:1:1` | `data-canvas-component` | 200 |
+
+- **Where it sits:** on a card (`item`), loose on the canvas (`item: null`, wrapped in `[data-canvas-free]`), or inside a frame or group (`parent`, see `nest.ts`). Inside an auto-layout frame it's in the flow (`order`); otherwise at `x`/`y`. `z` sets its stacking.
+- **Where it lands:** something drawn, placed, dropped or **dragged** over a frame goes into that frame (the innermost one), as in Figma (`dropTarget` in `nesting.ts`); dragged out again, it goes onto the card under the pointer or loose on the canvas (`land` in `move.ts`). Groups aren't drawn into. Inside an auto-layout frame, dragging an element reorders the stack instead of moving it (`reorderByDrag` in `arrange.ts`); dragged far enough outside the frame it leaves it and the drag carries on as a move, and a layer dropped into one goes where the pointer is among the layers there (`land` in `move.ts`).
+- **Auto layout:** a frame with auto layout (⇧A) has its own panel section — direction, gap, padding X / Y, align, justify, wrap, and Hug / Fixed for each side — saved as `auto` on the shape (`AutoLayout` in `shapes-store.ts`; old frames with only direction, gap and padding still load). Its CSS is `autoStyle` in `auto-layout.ts`. A layer in the flow can fill the width / height the layout gives it (`fillX` / `fillY`, Figma's Fill container: `flowChildStyle`) or leave the flow (`abs`, "Ignore auto layout": it keeps its place on screen and is placed by x / y). The generic Layout controls are hidden on such a frame, and the first change in its section clears any made before.
+- **Layers order:** the list is the stacking order — highest `z` first, then the later-made — and inside an auto layout its flow order. Dragging a row (`moveLayers`, `restackPlan` in `stack.ts`) puts the layer above, below or inside the row it's dropped on, keeping it where it is on screen, and rewrites `z` (or `order`) for the whole container so the list and the canvas agree. One undo step.
+- **Moving:** the whole selection moves together (`move.ts`). Edges and centres snap to other canvas-made elements, the cards' frames, the elements of the card it's on and ruler guides, with a line showing what was caught; ⌃ or ⌘ held turns snapping off and Shift keeps the move on one axis. Snapping works in canvas units, so a pan or zoom mid-drag changes nothing.
+- **Hidden and locked:** set from Layers, the right-click menu or ⇧⌘H / ⇧⌘L. A hidden layer stays in the page (so Layers lists it) under `[data-canvas-hidden]`; a locked one carries `[data-canvas-locked]`, which `hitElement`, the marquee and the movers skip. Both can still be selected from Layers.
+- **Rotation, constraints, clip and grids:** any layer but a line can be turned (`rot`, from the panel; a turned layer has no handles — size it from the panel). A layer in a plain frame has constraints (`pin`: left / right / both / centre / scale on each axis); resizing the frame — by its handles, the panel, a preset or a multi-resize — moves and sizes its layers as they say (`constrain` in `resize.ts`, `pinKids` in `arrange.ts`). A frame can clip what sticks out (`clip`) and show a column grid (`grid`; ⇧G hides all grids, and elements snap to the column edges).
+- **Padding, stroke and radius** can be set per side or corner (the toggle beside each; padding on an auto layout frame too: `pt` / `pr` / `pb` / `pl`). The combined control and its sides set the same properties, so a pick on one clears the other's saved edit first (`applyControl`), and the sides it covered keep their values. A text style likewise clears an earlier line height or letter spacing.
+- **Min and max size** (`minW` / `maxW` / `minH` / `maxH`, 0 for none) on an auto layout frame and on a layer that fills; **Gap → Auto** is Justify → Space between.
+- **Fill image:** a rectangle, ellipse or frame can have a picture over its fill colour (`fillImage`: file id, name, Cover or Contain). The file lives with the image files, and the clean-up of unused files keeps these (`imageIdsOf`); Download page and Save carry them. A file dropped on the selected shape fills it.
+- **Turning:** any layer but a line turns (`rot`) from the panel's ° field or the handle above it (⇧ snaps to 15°). Its resize handles turn with it and resize along its own axes (`resizeTurned`).
+- **Text:** a text made on the canvas can run over several lines (⇧Enter while typing; Enter finishes) and be a bulleted or numbered list (`list`; the markers are measured from where each line starts, so the words stay one plain text node). A card's own text stays one line.
+- **Library components:** placed from the Assets tab (⇧I; click, or drag onto the canvas, or ⌘K → Add …), each a real shadcn/ui component with props the panel changes (`components-store.ts`; undo is the store's). **Swap component** in the panel (a popover of the library drawn live, each with the props this one would keep; or ⌘K → Swap with …) turns it into another library entry in place — same spot, layer name and order — keeping the props both have (same name, or label / title; same kind; a choice only if the new one has that option) and the new entry's defaults for the rest (`swapProps` in `library.tsx`, `swapComponent`). One undo step. A placed component is always picked whole, never its insides (they're the library's, and Layers doesn't list them); it's live in Preview (E). The export lists each as JSX with its import. Not here: turning a frame into your own reusable component with instances that update, variants defined on the canvas, overriding an instance's inner styles.
+- **Sections** (⇧S, or right-click → Section selection): a frame with `section: true` — a titled area that organises the canvas. It sits behind everything (z 0), draws a lighter fill than the canvas, has a larger title (`frame-titles.tsx`), and is always top-level: dragging one over a frame (or section) lands it on the canvas or card (`dropTarget` skips frames for a section), dragging it into a frame in Layers, or wrapping it in a group, frame or section, is refused with a notice, and one drawn over a frame still lands on the canvas or card. ⌘K → Go to section … brings one into view. Everything else about a frame (drawing into it, moving, resizing, Layers, undo) is the same.
+- **Smart spacing:** while a layer or selection is dragged, if no edge caught, it catches an equal gap — the same space on both sides of it between two neighbours, or the space two neighbours already have between them — and shows the gap's size on a marker (`spacingSnap` in `spacing.ts`; ⌃ / ⌘ turns it off with the rest of snapping). The same catch works on the edge you drag when resizing (`edgeSpacingSnap`). **Tidy up spacing** (right-click, or ⌘K) lays two or more layers out as the rows they're in: layers in a row are spaced evenly along it and the rows evenly down the page, each gap the average gap now rounded to the nearest spacing token; a top or left edge within a quarter of the layer's size of lining up is lined up, other offsets are kept, and the top-left stays put. One undo step.
+- **Scale tool (K):** corner handles round the selection (a lone frame too) and a drag scales everything in proportion, which a plain resize doesn't: positions and sizes of what's inside a frame or group (all the way down), **text size and line height**, **corner radius**, an auto layout's gap and padding, a frame's grid and min / max sizes. Shift is ignored; ⌥ scales from the centre. Without dragging: ⌘K → "Scale selection by 150%", or type `150%`, `2x` or `scale 0.5x` in Quick actions (`scaleSelectionBy`). Text, image and radius changes are ordinary edits, so the whole drag is one undo step. A placed library component or a reference can't be resized by handles, so it is drawn bigger instead (`zoom` in `nest.ts`, CSS `zoom` on its content; a fixed width scales with it; the panel shows "Scaled 2×" with Reset size, and the export says to draw it that much larger). A turned layer scales about its middle. A locked layer isn't in the selection to scale. The maths for a record is `scaleFields` in `scale-fields.ts`.
+- **Quick actions (⌘K or ⌘/):** one search box for every command that applies right now — tools, add or swap a component, arrange, align, tidy, view toggles, pages, panels. `buildCommands` in `quick-actions.tsx` lists them (add one there when you add a command, and keep its shortcut in step with `shortcuts.tsx`); `command-rank.ts` ranks them (every word must match; name start and word start rank higher; letters in order match last) and reads what's typed as a command (`parseTyped`: `150%`, `2x`, `opacity 40`). With a search, "Go to …" finds any layer by name or text and brings it into view; sections are always listed. With no search, the commands run last come first (kept in this browser only, `CANVAS_KEYS.quick`).
+- **Images:** files live in IndexedDB (`design-canvas` / `images`), and only the placement is in localStorage.
+- **References:** copied card elements (`snapshot.ts`), Figma links, and Figma frames decoded from the clipboard (`figma-paste.ts`; the raw clipboard is kept so a newer reader can rebuild them). Snapshot markup is cleaned twice by `sanitizeSnapshot`, which also blocks raw-text and foreign elements and pinned positions.
+  A reference is a canvas-made element like the others: a click selects it whole and a drag moves it, it goes into frames, groups and auto layouts (⌘G, ⌥⌘G, ⇧A), and once it's selected a click goes to the element inside, as with a frame in Figma. Copying a card's own element (⌘C / ⌘V, ⌥-drag) is how a piece of a card becomes something to arrange: the copy lands exactly over the original.
+
+### Pages
+
+The canvas has pages, as Figma's (Layers → Pages). A page is its own layers, edits, notes and camera; the code cards can show on any of them (View → Code cards on this page; new pages start without). Page 1 is the canvas as it was before pages, on the original keys. Switching page reloads the app onto it, so every store loads its keys the usual way (`pages-store.ts`: `prefixFor`, `switchTo`; `storage-keys.ts` builds the keys from the current page once, at load). Duplicate copies a page's keys (and its Figma clipboards); Delete (asks first) removes them. Image files are shared across pages, so the clean-up of unused files keeps what **any** page points at (`imageIdsOf`).
+
+### Storage keys
+
+All are in localStorage under `design-canvas:*` (a page other than the first keeps its own under `design-canvas:p:<id>:*`); `BASE` in `pages-store.ts` is the prefix:
+- `pages` (shared), `tools` (shared) — the pages list; the person's view settings;
+- per page: `layout` — the camera and card positions;
+- per page: `edits` — the change records;
+- per page: `texts`, `shapes`, `images`, `imports`, `components` — the placed elements;
+- per page: `annotations` — Annotate mode;
+- per page: `figma-raw:<id>` — each Figma paste's raw clipboard.
+
+They're per browser. To share a page, use **View → Download this page**: it saves everything the page keeps, plus image files and Figma clipboards, as one `.json` file. **Open canvas file into this page…** replaces the current page with one; every store reads and checks it on reload, as it does its own data.
+
+## Common tasks
+
+**Add a card.** `CANVAS_ITEMS` in `registry.tsx` lists the cards written in code; everything else on a page is what people place there. To add one, write the component in `previews/` with mock data (`previews/example-card.tsx` is the example), then add an entry to `CANVAS_ITEMS`, giving it a new stable `id` and a readable `name`. The loader tags `previews/` in every build, so the editor works on it at once.
+
+Where there are such cards, a person can take one off a page with the ✕ beside its name, and put the cards back from View → **Code cards on this page** (the menu item shows only when the registry has cards). Which cards a page shows is kept with the page (`hidden` on the page in `pages-store.ts`), never in the registry: the registry says what cards exist.
+
+**Add a property control.**
+1. Add a `Control` to `CONTROLS` in `controls.ts`, using `colorControl`, `stepControl` or `keywordControl`. Its `section` places it in the panel.
+2. If it sets a CSS property that isn't already allowed, add the property to `PROPS` (and the value's shape to `VALUE`) in `edits-storage.ts`. Otherwise saved edits of it are dropped on reload.
+
+**Add a library component.** Read its source (`components/ui/<name>.tsx`), then add an entry to `LIBRARY` in `library.tsx`: an id, a capitalised name, the import path, only the props and variants that exist in the code, `render` and `jsx`. Nothing else changes — the Assets tab, the panel and the export read it.
+
+**Add a placed-element kind.** Extend `PlacedStore` with a reader, render it with `hostOf` / `placeStyle` / `isLoose` and `usePlacedLayer()`, give it a `canvas-<kind>/` src and a `data-canvas-<kind>` marker, and add it everywhere the existing kinds are listed — grep for `data-canvas-component` and `components-store` to find them: the `PLACED` selectors (`nesting.ts`, `marquee.tsx`, `snap.ts`, `arrange.ts`, `multi-resize.tsx`, `clipboard.ts`), `entityOf` / `patch` / `flowKids` (`entities.ts`), `STORES` (`placed-history.ts`), `carry` (`move.ts`), the delete chains (`arrange.ts`, `canvas-editor.tsx`), `hitElement`, Layers (`left-panel.tsx`), `isPlacedSrc` (`editor-store.ts`), the export, and the storage key (`storage-keys.ts`, `pages-store.ts`).
+
+## Exporting an image
+
+Select one layer (a frame, a group, a card's element) and use the Properties panel's **Export** section (scale 1×–3×, PNG or SVG; **Copy** puts a PNG on the clipboard), right-click → **Copy as PNG**, or ⇧⌘C. The layer is exported as shown, in the current theme, upright, without hidden layers, the layout grid or any editor mark. It's the browser drawing the page (`export-image.ts`): the layer is cloned with every computed style written on it, its pictures and the fonts it uses are made into data URLs so nothing external remains, and the lot goes in an SVG's `foreignObject`, which is drawn on a canvas for the PNG. A PNG is capped at 8192 px a side (the notice says when the scale was lowered); a picture that can't be fetched is left out and counted.
+
+- The **SVG** is the page's markup inside an SVG: it opens in a browser and pastes into Slack or Docs, but Figma and Illustrator won't read it as vectors. There is no PDF.
+- Chrome is the target; Safari's `foreignObject` support is partial.
+- Exporting changes nothing on the canvas: no change record, no undo step.
+
+## Production builds vs local dev
+
+| | Local (`next dev`) | Built (`next build`) |
+| --- | --- | --- |
+| Canvas, editor, placed elements, Figma paste, export (Copy) | yes | yes, unless `NEXT_PUBLIC_CANVAS_EDITOR=0` |
+| Source tags on `previews/` and the components they use | yes | yes, unless `NEXT_PUBLIC_CANVAS_EDITOR=0` |
+| Changes → Save (writes `canvas-changes/` in the repo) | yes | no |
+
+The dev-only API routes (`app/api/canvas-changes`) answer only to `next dev`, and only to requests from this machine. They start with `refuseUnlessLocalDev` (`app/api/canvas-local-only.ts`).
+
+Everything a canvas holds stays in the browser that made it. To hand one to someone else, use **View → Download this page** and **Open canvas file into this page…**.
+
+## Tests
+
+```bash
+pnpm test
+```
+
+These run in Node with a stub browser (`test-setup.ts`). They cover:
+- the stored-record checks, Figma links, the vector path decoder and clipboard decoding;
+- custom values;
+- `PlacedStore` limits and saving, shape naming and frame removal;
+- undo steps, including a gesture's step being in place the moment it ends;
+- the maths of snapping, align and distribute, resizing by a handle and moving a line's end (`direct-manipulation.test.ts`).
+
+## Shortcuts
+
+`?` opens the full list on the canvas (`shortcuts.tsx`); keep it and this in step.
+
+- **Tools:** V move, H hand (or hold Space and drag), F frame, ⇧S section, R rectangle, O ellipse, L line, T text, I image, K scale; P, A, B and N for annotation tools. **⌘K or ⌘/** opens Quick actions.
+- **Select:**
+  - drag on the empty canvas for a selection box, ⇧-click to add or remove, ⌘A select all;
+  - Enter / ⇧Enter selects a child / the parent, Tab / ⇧Tab the next / previous layer beside it, Esc clears.
+- **Move and resize:**
+  - arrows nudge by 1, ⇧ arrows by 10;
+  - ⇧ while dragging keeps to one axis, ⌃ or ⌘ drags without snapping;
+  - ⌥-drag (or ⌥ during a drag) leaves a copy;
+  - on a handle, ⇧ keeps proportions (corners) and ⌥ resizes from the centre.
+- **Arrange:**
+  - ⌘G group, ⌥⌘G frame, ⇧A auto layout;
+  - ⇧⌘G ungroup, ⇧⌥A remove auto layout;
+  - ] and [ bring to front / send to back;
+  - ⌥A / ⌥H / ⌥D align left / centre / right, ⌥W / ⌥V / ⌥S top / middle / bottom;
+  - ⌃⌥H / ⌃⌥V distribute horizontally / vertically (three or more); Tidy up spacing and Section selection are in the right-click menu and Quick actions;
+  - ⇧⌘L lock, ⇧⌘H hide.
+- **Edit:**
+  - ⌘C / ⌘V / ⌘D copy, paste, duplicate; ⇧⌘V pastes in place; right-click an empty spot → Paste here;
+  - ⌥⌘C / ⌥⌘V copy and paste properties (the look: every panel control that applies);
+  - 1–9 set opacity to 10–90 %, 0 to 100 %;
+  - ⌫ delete, ⌘Z / ⇧⌘Z undo and redo;
+  - double-click types over text; Enter, Esc or a click away keeps it.
+- **View:** + and − zoom (or ⌘-scroll), ⇧1 fit all, ⇧2 zoom to the selection, ⇧0 100%, ⇧R rulers, ⇧G layout grids, ⌘F search layers, X X-ray, E preview, hold ⌥ to measure.
+
+## Known limits
+
+- A card's own elements can't be regrouped, moved, aligned, locked or hidden; that's a code change — or ⌥-drag a copy out and arrange the copy. A selection box picks canvas-made elements only.
+- Pulling on a card's own element (editor/card-drag.ts) answers instead of doing nothing, one of three ways, picked in Quick actions (⌘K, "Dragging a card's element…") and kept in this browser: **lift** a copy out to carry, as ⌥-drag does (the default); a **notice** saying why it can't move; or a **hint** beside the pointer that lights up the card's move handle. A click still just selects.
+- A layer in an auto layout can't be resized from its left or top (the flow places it), nor on a side the layout fills; a frame's own size only applies on a side set to Fixed.
+- Smart spacing looks at what's on screen and what overlaps the dragged box on the other axis; it snaps against the two neighbours beside it and shows the gap it matched.
+- Resizing several elements (or a group) scales what's in them; references move, and an auto layout only takes a side set to Fixed. A selection with a turned layer has no shared box; a turned layer's resize doesn't snap, and constraints on a turned child aren't adjusted.
+- **Figma images:** Figma's clipboard only references images, so they paste as placeholders. Add the image yourself with the Image tool (or by dropping the file on the canvas), or bring it in from the Figma file yourself.
+- **Figma vectors:** they're drawn from the clipboard's path data. A vector whose data doesn't decode cleanly stays a placeholder.
+- **Mixed text styles from Figma** come through as styled runs. Retyping such a text keeps only the layer's own style.

@@ -1,0 +1,24 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# Changes → Save writes here in `next dev`
+/canvas-changes/
+
+# misc
+.DS_Store
+*.pem
+.env*
+npm-debug.log*
+pnpm-debug.log*
+.vercel
+/coverage
+
+# local tooling
+/.claude/
