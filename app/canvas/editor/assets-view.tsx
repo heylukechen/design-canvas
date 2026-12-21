@@ -22,7 +22,7 @@ const GROUPS = ["Atoms", "Molecules", "Organisms"] as const
 /** Where a click adds: the one frame selected, or nothing (the view's middle). */
 export function selectedFrame() {
   const live = editor.live()
-  const e = live.length === 1 ? entityOf(live[0]) : null
+  const e = live.length === 1 ? entityOf(live[0]!) : null
   if (e?.store !== "shape") return undefined
   const s = e.rec as CanvasShape
   // Only frames take layers in; a group is just a bundle.

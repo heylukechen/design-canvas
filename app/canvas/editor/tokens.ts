@@ -2,7 +2,7 @@
 // source of truth. The editor only offers these, so every edit maps back to a
 // token rather than a raw value.
 
-import tokens from "@/public/design-tokens/tokens.json"
+import tokens from "../tokens.json"
 
 export type ColorToken = {
   id: string

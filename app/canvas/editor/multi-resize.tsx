@@ -77,7 +77,7 @@ function resizable() {
   // A turned element is sized from the panel (the maths here assumes upright).
   if (!movers.length || editor.editing || movers.some((m) => m.ent.rec.rot))
     return null
-  const only = movers[0].ent
+  const only = movers[0]!.ent
   const group =
     movers.length === 1 &&
     only.store === "shape" &&

@@ -166,12 +166,12 @@ const NOT_MADE_HERE =
   "A card's own elements come from code, so they can't be grouped or stacked here. ⌥-drag one out to make a copy you can arrange, or change the original in code."
 
 /** The selection as canvas-made elements, or why it can't be arranged. */
-function selection(): Entity[] | string {
+function selection(): [Entity, ...Entity[]] | string {
   const sel = editor.live()
   if (!sel.length) return "Select something first."
   const ents = sel.map(entityOf)
   if (ents.some((e) => !e)) return NOT_MADE_HERE
-  const list = ents as Entity[]
+  const list = ents as [Entity, ...Entity[]]
   const key = (r: Placed) => `${r.item ?? ""}|${r.parent ?? ""}`
   if (new Set(list.map((e) => key(e.rec))).size > 1)
     return "Select elements in the same card or frame."
@@ -223,7 +223,7 @@ function autoFor(list: Entity[]): { auto: AutoLayout; order: Entity[] } {
   boxes.sort((a, b) => a[along] - b[along])
   const gaps = boxes
     .slice(1)
-    .map((b, i) => b[along] - (boxes[i][along] + boxes[i][size]))
+    .map((b, i) => b[along] - (boxes[i]![along] + boxes[i]![size]))
   const gap = gaps.length
     ? Math.max(0, Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length))
     : 0
@@ -495,7 +495,7 @@ export function selectSibling(step: 1 | -1) {
   const at = siblings.indexOf(el)
   // Nowhere to go: Tab keeps its usual job.
   if (at < 0 || siblings.length < 2) return false
-  editor.select(siblings[(at + step + siblings.length) % siblings.length])
+  editor.select(siblings[(at + step + siblings.length) % siblings.length]!)
   return true
 }
 

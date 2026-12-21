@@ -38,28 +38,61 @@ Open <http://localhost:3000>. The canvas is at `/canvas`, with one example card 
 | `pnpm typecheck` | TypeScript |
 | `pnpm lint` | ESLint |
 
+## Add it to your app
+
+The canvas can live inside an existing Next.js app (Next 16 or later, React 19, Tailwind CSS v4, the App Router). From that app's folder:
+
+```bash
+node path/to/design-canvas/bin/design-canvas.mjs init --dry-run
+```
+
+```bash
+node path/to/design-canvas/bin/design-canvas.mjs init
+```
+
+The dry run lists every change and makes none. `init` then adds:
+
+- **`app/canvas/`** (or `src/app/canvas/`): the canvas, with its own copies of the shadcn/ui components it uses in `canvas/ui/`. Your `components/` and `lib/` aren't touched, and the canvas needs no path alias.
+- **The dev-only Save route**: `app/api/canvas-changes/` and `app/api/canvas-local-only.ts`.
+- **The `/apply-canvas-changes` command for Claude Code**: `.claude/skills/apply-canvas-changes/`. Commit it so your whole team has the command; if your `.gitignore` leaves out `.claude/`, `init` says how to let it through.
+- **Four small edits**: `@import "./canvas/canvas.css"` in your global stylesheet, `withDesignCanvas(…)` round your Next config's export, `suppressHydrationWarning` on your root layout's `<html>` (the theme switch sets its class), and `/canvas-changes/` in `.gitignore`.
+- **The packages it imports** that your app doesn't have yet, installed with your package manager (`--skip-install` prints the command instead).
+
+Run your dev server and open `/canvas`. Write your own cards in `app/canvas/previews/` and list them in `app/canvas/registry.tsx`.
+
+| Command | What it does |
+| --- | --- |
+| `init` | Adds the canvas. |
+| `update` | Brings the canvas up to this repo's version. Your cards (`previews/`, `registry.tsx`) and `tokens.json` stay as they are. |
+| `remove --yes` | Takes it all out and undoes the edits. Without `--yes` it lists what would go. The packages stay; it names them. |
+
+A manifest, `app/canvas/.design-canvas.json`, records what was added, so commit it with the rest.
+
 ## How it works
 
-1. A Turbopack loader (`app/canvas/tooling/source-tag-loader.cjs`, wired in `next.config.ts`) tags every JSX element with `data-src="file:line:col"`.
+1. In `next dev`, a Turbopack loader (`app/canvas/tooling/source-tag-loader.cjs`, wired by `withDesignCanvas` in `next.config.ts`) tags every JSX element with `data-src="file:line:col"`.
 2. A click on the canvas selects the deepest tagged element under the pointer.
 3. A panel control turns a token pick into CSS, sets it on every element from that source line, and stores a change record.
 4. Records are kept in the browser (localStorage; images in IndexedDB) and put back on load.
-5. **Changes → Copy** gives the Markdown change list: one section per source line, plus what was made on the canvas.
+5. **Changes → Copy** gives the Markdown change list: one section per source line, plus what was made on the canvas. In dev, **Save** writes it to `canvas-changes/`.
+6. In Claude Code, **`/apply-canvas-changes`** applies the newest saved list, or a file you name, or one you paste. It first runs `app/canvas/tooling/check-changes.mjs`, which finds lines that have moved since the save. Then it makes each edit with your design-system classes, runs your type check and lint, and moves the list to `canvas-changes/applied/`.
 
 [`app/canvas/README.md`](app/canvas/README.md) is the full guide: where every file lives, how placed elements, pages and storage work, the shortcuts and the known limits.
 
 ## Make it yours
 
 - **Your cards.** Write a component in `app/canvas/previews/` with mock data and list it in `CANVAS_ITEMS` (`app/canvas/registry.tsx`).
-- **Your tokens.** The editor only offers what `public/design-tokens/tokens.json` lists. Change it together with the values in `app/globals.css`. The default theme is a neutral shadcn-style set with a blue brand scale.
+- **Your tokens.** The editor only offers what `app/canvas/tokens.json` lists. `app/canvas/canvas.css` gives each token a fallback value (a neutral shadcn-style set with a blue brand scale); set your own in your global stylesheet's `:root` and `.dark`, and yours win. Keep `tokens.json` in step with them.
 - **Your components.** `app/canvas/library.tsx` lists what the Assets tab can place: add an entry per component, with its props and how it renders and is written as JSX. The ones here are stock shadcn/ui components in `components/ui/`.
-- **Your app.** To put the canvas in an existing Next.js app, copy `app/canvas/`, the loader rule from `next.config.ts`, and the token file; `BASE` in `app/canvas/pages-store.ts` is the storage prefix.
+- **Your app.** See [Add it to your app](#add-it-to-your-app). Your own components get source tags when they live under `app/` or `components/`; for other folders, pass `{ include: /(^|\/)src\/ui\// }` as `withDesignCanvas`'s second argument. `BASE` in `app/canvas/pages-store.ts` is the storage prefix.
 
 ## Good to know
 
 - Built for Chrome. Image export uses SVG `foreignObject`, which Safari supports only in part.
 - A canvas lives in one browser. Use View → Download this page to share one.
-- `NEXT_PUBLIC_CANVAS_EDITOR=0` at build time leaves the editor and the source tags out.
+- The canvas's panels use your app's colour tokens, so they follow your palette. If your app has no dark theme, the canvas starts light.
+- The source tags need Turbopack, Next's default bundler; `next dev --webpack` gets none.
+- The editor and the source tags are dev-only: `next build` leaves both out (so your app's pages ship no `data-src` attributes) and `/canvas` is a read-only board. `NEXT_PUBLIC_CANVAS_EDITOR=1` keeps them in a build; `=0` turns them off in dev too.
 
 ## Built with
 

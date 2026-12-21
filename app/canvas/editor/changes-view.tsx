@@ -92,7 +92,7 @@ export function ChangesView({ changes }: { changes: ChangeRecord[] }) {
         : ""
       setStatus(
         res.ok && json.path
-          ? `Saved to ${json.path}${missing}`
+          ? `Saved to ${json.path}${missing}. In Claude Code, run /apply-canvas-changes.`
           : (json.error ?? "Couldn’t save")
       )
     } catch {
@@ -112,7 +112,7 @@ export function ChangesView({ changes }: { changes: ChangeRecord[] }) {
         {[...lines].map(([src, records]) => (
           <section key={src} className="flex flex-col gap-1.5">
             <h3 className="type-label-sm truncate" title={src}>
-              {`<${records[0].tag}>`} · {shortSrc(src)}
+              {`<${records[0]!.tag}>`} · {shortSrc(src)}
             </h3>
             {records.map((r) => (
               <div key={r.control} className="flex items-start gap-2">

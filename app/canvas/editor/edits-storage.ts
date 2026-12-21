@@ -34,6 +34,8 @@ const VALUE =
 const SHADOWS = new Set<string>(Object.values(IMAGE_SHADOWS))
 const SRC = /^[\w./-]+\.tsx:\d+:\d+$/
 const WORD = /^[\w-]{1,40}$/
+const LAYER = /^[A-Za-z_$][\w$.:-]{0,59}$/
+const PROP_NAME = /^[a-z][A-Za-z0-9]{0,39}$/
 
 const text = (v: unknown, max = 120) =>
   typeof v === "string" && v.length <= max ? v : null
@@ -49,6 +51,9 @@ function readRecord(v: unknown): ChangeRecord | null {
   const item = text(r.item)
   const from = text(r.from, TEXT_MAX)
   const to = text(r.to, TEXT_MAX)
+  // The JSX tag at the line, kept when it looks like one; older saves lack it.
+  const layer =
+    typeof r.layer === "string" && LAYER.test(r.layer) ? { layer: r.layer } : {}
   if (
     !src ||
     !SRC.test(src) ||
@@ -72,6 +77,27 @@ function readRecord(v: unknown): ChangeRecord | null {
       return null
     props[prop] = value
   }
+  // A prop edit on a component the code uses: its name and new value.
+  if (r.prop !== undefined) {
+    const p = r.prop as Record<string, unknown> | null
+    const name = p && typeof p === "object" ? text(p.name, 40) : null
+    const value = p?.value
+    if (!name || !PROP_NAME.test(name) || r.text !== undefined) return null
+    if (Object.keys(props).length) return null
+    if (typeof value !== "boolean" && text(value, 300) === null) return null
+    return {
+      src,
+      control,
+      label,
+      tag,
+      ...layer,
+      item,
+      props,
+      from,
+      to,
+      prop: { name, value: value as string | boolean },
+    }
+  }
   // A text edit carries its text and which of the line's elements it is.
   if (r.text !== undefined) {
     const newText = text(r.text, TEXT_MAX)
@@ -90,6 +116,7 @@ function readRecord(v: unknown): ChangeRecord | null {
       control,
       label,
       tag,
+      ...layer,
       item,
       props,
       from,
@@ -99,7 +126,7 @@ function readRecord(v: unknown): ChangeRecord | null {
     }
   }
   if (!Object.keys(props).length) return null
-  return { src, control, label, tag, item, props, from, to }
+  return { src, control, label, tag, ...layer, item, props, from, to }
 }
 
 function readList(v: unknown) {

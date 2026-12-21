@@ -167,11 +167,7 @@ export function hitElement(e: {
   if (!(e.target instanceof Element)) return null
   // Only presses on the canvas or a preview copy: not panels, toolbars or the
   // resize handles drawn over an image. On a page, not the editor's own UI.
-  if (
-    e.target.closest(
-      "[data-edit-ui], [data-radix-popper-content-wrapper]"
-    )
-  )
+  if (e.target.closest("[data-edit-ui], [data-radix-popper-content-wrapper]"))
     return null
   if (
     !e.target.closest(
@@ -417,7 +413,7 @@ function useEditorInput() {
           editor.select(el)
         return
       }
-      const grab = onSelection ? sel[0] : el
+      const grab = (onSelection && sel[0]) || el
       if (!onSelection) editor.select(el)
       // Canvas-made elements move by dragging them; inside an auto layout
       // a drag reorders the stack instead, as in Figma.
@@ -444,6 +440,8 @@ function useEditorInput() {
       editor.hover(hitElement(e))
     }
     const onKeyDown = (e: KeyboardEvent) => {
+      // The right-click menu has the keys while it's open: Esc closes it.
+      if (arrangeMenu.get()) return
       if (isTextEntry(e.target)) return
       const mod = e.metaKey || e.ctrlKey
       inPlace = mod && e.shiftKey && !e.altKey && e.code === "KeyV"
@@ -578,7 +576,7 @@ function useEditorInput() {
       ) {
         // ⌥A / ⌥D / ⌥H / ⌥V / ⌥W / ⌥S align; ⌃⌥H / ⌃⌥V distribute.
         if (e.ctrlKey) distributeSelection(e.code === "KeyH" ? "x" : "y")
-        else alignSelection(ALIGN_KEYS[e.code])
+        else alignSelection(ALIGN_KEYS[e.code]!)
       } else if (e.key === "Escape" && editor.selected.length)
         editor.select(null)
       else if (
@@ -780,7 +778,8 @@ export function SelectionOverlay() {
       // The size sits under one selected element; several get a box
       // around them all, with its size.
       const drawn = next.filter((b) => b.kind === "selected")
-      if (drawn.length === 1) drawn[0].size = sizeOf(drawn[0].w, drawn[0].h)
+      const one = drawn.length === 1 ? drawn[0] : undefined
+      if (one) one.size = sizeOf(one.w, one.h)
       else if (drawn.length > 1) {
         const x = Math.min(...drawn.map((b) => b.x))
         const y = Math.min(...drawn.map((b) => b.y))

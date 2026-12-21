@@ -65,7 +65,13 @@ describe("the pages document", () => {
           id: MAIN,
           name: "Page 1",
           cards: true,
-          hidden: ["profile-card", "profile-card", "Not An Id", 7, "settings-panel"],
+          hidden: [
+            "profile-card",
+            "profile-card",
+            "Not An Id",
+            7,
+            "settings-panel",
+          ],
         },
         { id: "ab12cd34", name: "Ideas", cards: true, hidden: "all" },
       ],
@@ -81,7 +87,7 @@ describe("the pages document", () => {
     ])
   })
   it("starts over when the version is unknown", () => {
-    expect(readPagesDoc({ v: 9, list: [] }).list[0].id).toBe(MAIN)
+    expect(readPagesDoc({ v: 9, list: [] }).list[0]!.id).toBe(MAIN)
   })
 })
 

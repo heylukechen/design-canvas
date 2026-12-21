@@ -401,7 +401,7 @@ export function CanvasHost() {
     }
 
     const startTouchGesture = () => {
-      const [a, b] = [...touches.current.values()]
+      const [a, b] = [...touches.current.values()] as [Point, Point]
       if (gesture.current.kind === "item") {
         const g = gesture.current
         try {
@@ -481,7 +481,7 @@ export function CanvasHost() {
         }
         api.placeItem(g.id)
       } else if (g.kind === "touch" && touches.current.size >= 2) {
-        const [a, b] = [...touches.current.values()]
+        const [a, b] = [...touches.current.values()] as [Point, Point]
         const mid = api.viewportPoint((a.x + b.x) / 2, (a.y + b.y) / 2)
         const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
         const o = g.origin

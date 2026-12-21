@@ -20,5 +20,6 @@ pnpm-debug.log*
 .vercel
 /coverage
 
-# local tooling
-/.claude/
+# local tooling (the canvas's Claude Code skill is shared)
+/.claude/*
+!/.claude/skills/

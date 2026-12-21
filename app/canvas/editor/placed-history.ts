@@ -36,7 +36,7 @@ const take = (): Snap => ({
 })
 
 function put(snap: Snap) {
-  STORES.forEach((s, i) => s.restoreList(snap.lists[i]))
+  STORES.forEach((s, i) => s.restoreList(snap.lists[i]!))
   editor.setPlacedRecords(snap.records)
   committed = snap
 }

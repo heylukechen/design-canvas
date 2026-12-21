@@ -22,8 +22,6 @@ export type CanvasText = Nest & {
 /** The data-src a canvas text carries, so change records key on it. */
 export const textSrc = (id: string) => `canvas-text/${id}.tsx:1:1`
 export const isTextSrc = (src: string) => src.startsWith("canvas-text/")
-export const textIdOf = (src: string) =>
-  src.slice("canvas-text/".length).split(".")[0]
 
 function read(v: unknown): CanvasText | null {
   const t = v as Record<string, unknown> | null

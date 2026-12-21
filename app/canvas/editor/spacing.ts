@@ -45,11 +45,11 @@ export function tidyDeltas(boxes: Box[], steps = SPACING_PX) {
   if (boxes.length < 2) return null
   const order = boxes
     .map((_, i) => i)
-    .sort((p, q) => boxes[p].t - boxes[q].t || boxes[p].l - boxes[q].l)
+    .sort((p, q) => boxes[p]!.t - boxes[q]!.t || boxes[p]!.l - boxes[q]!.l)
   const rows: number[][] = []
   let bottom = 0
   for (const i of order) {
-    const b = boxes[i]
+    const b = boxes[i]!
     const row = rows[rows.length - 1]
     if (row && (b.t + b.b) / 2 < bottom) {
       row.push(i)
@@ -59,36 +59,36 @@ export function tidyDeltas(boxes: Box[], steps = SPACING_PX) {
       bottom = b.b
     }
   }
-  for (const row of rows) row.sort((p, q) => boxes[p].l - boxes[q].l)
+  for (const row of rows) row.sort((p, q) => boxes[p]!.l - boxes[q]!.l)
   const span = (row: number[]) => ({
-    t: Math.min(...row.map((i) => boxes[i].t)),
-    b: Math.max(...row.map((i) => boxes[i].b)),
+    t: Math.min(...row.map((i) => boxes[i]!.t)),
+    b: Math.max(...row.map((i) => boxes[i]!.b)),
   })
 
   let along = 0
   let alongN = 0
   for (const row of rows)
     for (let k = 1; k < row.length; k++) {
-      along += Math.max(0, boxes[row[k]].l - boxes[row[k - 1]].r)
+      along += Math.max(0, boxes[row[k]!]!.l - boxes[row[k - 1]!]!.r)
       alongN++
     }
   let down = 0
   for (let k = 1; k < rows.length; k++)
-    down += Math.max(0, span(rows[k]).t - span(rows[k - 1]).b)
+    down += Math.max(0, span(rows[k]!).t - span(rows[k - 1]!).b)
   const gapX = alongN ? nearestSpacing(along / alongN, steps) : 0
   const gapY =
     rows.length > 1 ? nearestSpacing(down / (rows.length - 1), steps) : 0
 
   const left = Math.min(...boxes.map((b) => b.l))
   const deltas = boxes.map(() => ({ dx: 0, dy: 0 }))
-  let top = span(rows[0]).t
+  let top = span(rows[0]!).t
   for (const row of rows) {
     const { t, b } = span(row)
-    const first = boxes[row[0]]
+    const first = boxes[row[0]!]!
     let x =
       Math.abs(first.l - left) <= NEAR * (first.r - first.l) ? left : first.l
     for (const i of row) {
-      const box = boxes[i]
+      const box = boxes[i]!
       const off = box.t - t
       const y = top + (off <= NEAR * (box.b - box.t) ? 0 : off)
       deltas[i] = { dx: x - box.l, dy: y - box.t }
@@ -124,9 +124,9 @@ function snapAxis(box: Box, targets: Box[], tol: number, axis: Axis) {
   }
   // The space two of its neighbours already have between them.
   for (let i = 0; i + 1 < near.length; i++) {
-    const g = near[i + 1][s] - near[i][e]
+    const g = near[i + 1]![s] - near[i]![e]
     if (g < 1) continue
-    const pair: [Box, Box] = [near[i], near[i + 1]]
+    const pair: [Box, Box] = [near[i]!, near[i + 1]!]
     if (left) add(left[e] + g - box[s], g, pair)
     if (right) add(right[s] - g - size - box[s], g, pair)
   }
@@ -223,8 +223,8 @@ export function edgeSpacingSnap(
         : near.find((t) => t[s] >= box[e] - EPS)
     const gaps: { g: number; pair?: [Box, Box] }[] = []
     for (let i = 0; i + 1 < near.length; i++) {
-      const g = near[i + 1][s] - near[i][e]
-      if (g >= 1) gaps.push({ g, pair: [near[i], near[i + 1]] })
+      const g = near[i + 1]![s] - near[i]![e]
+      if (g >= 1) gaps.push({ g, pair: [near[i]!, near[i + 1]!] })
     }
     if (behind) {
       const g = dir > 0 ? box[s] - behind[e] : behind[s] - box[e]

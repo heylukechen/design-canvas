@@ -90,7 +90,7 @@ export function readPagesDoc(v: unknown): PagesDoc {
   const current =
     typeof d.current === "string" && seen.has(d.current)
       ? d.current
-      : list[0].id
+      : list[0]!.id
   return { current, list }
 }
 
@@ -288,7 +288,7 @@ class PagesStore {
     const list = this.doc.list.filter((p) => p.id !== id)
     const wasCurrent = this.doc.current === id
     this.doc = {
-      current: wasCurrent ? list[0].id : this.doc.current,
+      current: wasCurrent ? list[0]!.id : this.doc.current,
       list,
     }
     this.commit()

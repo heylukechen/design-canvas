@@ -318,6 +318,17 @@ describe("saved style edits (edits-storage.ts)", () => {
     save([record("text-align", { "text-align": "justify; color: red" })])
     expect(loadEdits("edits:test").records).toHaveLength(0)
   })
+  it("keeps the JSX tag a record names, and drops one that isn't a tag", () => {
+    const edit = record("text-align", { "text-align": "center" })
+    save([
+      { ...edit, layer: "Card.Header" },
+      { ...edit, control: "opacity", layer: '"><script>' },
+    ])
+    const [named, odd] = loadEdits("edits:test").records
+    expect(named?.layer).toBe("Card.Header")
+    expect(odd).toBeDefined()
+    expect(odd?.layer).toBeUndefined()
+  })
 })
 
 describe("turning, constraints, clipping and grids (readers)", () => {
@@ -355,8 +366,8 @@ describe("turning, constraints, clipping and grids (readers)", () => {
     const [f] = await load([
       frame({ clip: true, grid: { cols: 12, gutter: 16, margin: 16 } }),
     ])
-    expect(f.clip).toBe(true)
-    expect(f.grid).toEqual({ cols: 12, gutter: 16, margin: 16 })
+    expect(f!.clip).toBe(true)
+    expect(f!.grid).toEqual({ cols: 12, gutter: 16, margin: 16 })
   })
   it("drops a frame whose grid is out of range", async () => {
     const list = await load([
@@ -391,7 +402,7 @@ describe("auto layout settings (readers)", () => {
 
   it("still reads a frame saved with only direction, gap and padding", async () => {
     const [f] = await load([frame({ dir: "row", gap: 8, pad: 0 })])
-    expect(f.auto).toEqual({ dir: "row", gap: 8, pad: 0 })
+    expect(f!.auto).toEqual({ dir: "row", gap: 8, pad: 0 })
   })
   it("reads the new settings", async () => {
     const full = {
@@ -407,7 +418,7 @@ describe("auto layout settings (readers)", () => {
       sizeH: "hug",
     }
     const [f] = await load([frame(full)])
-    expect(f.auto).toEqual(full)
+    expect(f!.auto).toEqual(full)
   })
   it("drops a frame with a setting it doesn't know", async () => {
     const list = await load([
@@ -455,7 +466,7 @@ describe("line height, letter spacing and per-side edits", () => {
     expect(control("letter-spacing").css("0")).toEqual({
       "letter-spacing": "normal",
     })
-    const lines = control("line-height").groups[0].items.map((o) => o.id)
+    const lines = control("line-height").groups[0]!.items.map((o) => o.id)
     expect(lines).toContain("1.15")
     expect(lines).toContain("24px")
   })
@@ -517,7 +528,7 @@ describe("line height, letter spacing and per-side edits", () => {
     const { shapes } = await import("./shapes-store")
     const { autoStyle } = await import("./auto-layout")
     expect(shapes.list).toHaveLength(1)
-    expect(autoStyle(shapes.list[0].auto!, 100, 100)).toMatchObject({
+    expect(autoStyle(shapes.list[0]!.auto!, 100, 100)).toMatchObject({
       paddingTop: 1,
       paddingRight: 2,
       paddingBottom: 3,
@@ -566,7 +577,7 @@ describe("a picture as a shape's fill (shapes-store.ts)", () => {
       shape({ fillImage: fill }),
       shape({ id: "ef56ab78", fillImage: fill }),
     ])
-    expect(shapes.list[0].fillImage).toEqual(fill)
+    expect(shapes.list[0]!.fillImage).toEqual(fill)
     expect(fillImages()).toEqual([fill])
   })
   it("drops a shape whose fill image is malformed", async () => {
@@ -613,7 +624,7 @@ describe("several lines and lists in a canvas text", () => {
         stale: [],
       })
     )
-    expect(loadEdits("edits:test3").records[0].text).toBe("one\ntwo\nthree")
+    expect(loadEdits("edits:test3").records[0]!.text).toBe("one\ntwo\nthree")
   })
   it("reads a text's list kind and rejects others", async () => {
     const text = (extra: Record<string, unknown>) => ({

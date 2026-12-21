@@ -362,7 +362,7 @@ export function CanvasShapesLayer() {
             />
           )
         ) : (
-          <ShapeHandles el={selected} shape={selectedShape} />
+          <ShapeHandles el={selected!} shape={selectedShape} />
         ))}
     </>
   )

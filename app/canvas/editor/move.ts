@@ -171,7 +171,7 @@ const sameHome = (
 
 /** The frame the drag would drop into, when that's a change. */
 function landing(movers: Mover[], ev: PointerEvent) {
-  const first = movers[0].ent
+  const first = movers[0]!.ent
   const t: { item: string | null; parent?: string } = dropTarget(
     ev.clientX,
     ev.clientY,

@@ -182,10 +182,11 @@ export function CanvasImagesLayer() {
       if (
         shape &&
         ["rect", "ellipse", "frame"].includes(shape.kind) &&
+        sel &&
         inside(sel.getBoundingClientRect(), e.clientX, e.clientY)
       )
         void images
-          .storeFile(files[0], files[0].name)
+          .storeFile(files[0]!, files[0]!.name)
           .then((f) =>
             shapes.update(
               shape.id,
@@ -201,7 +202,9 @@ export function CanvasImagesLayer() {
           )
           .catch(() => undefined)
       else if (id)
-        void images.replace(id, files[0], files[0].name).catch(() => undefined)
+        void images
+          .replace(id, files[0]!, files[0]!.name)
+          .catch(() => undefined)
       else void addFiles(files, e.clientX, e.clientY)
     }
     const onPaste = (e: ClipboardEvent) => {
@@ -230,8 +233,8 @@ export function CanvasImagesLayer() {
     editor.enabled &&
     tools.mode === "design" &&
     sel.length === 1 &&
-    sel[0].hasAttribute("data-canvas-image")
-      ? sel[0]
+    sel[0]!.hasAttribute("data-canvas-image")
+      ? sel[0]!
       : null
   const selectedImage = images.get(
     selected?.getAttribute("data-canvas-image") ?? ""

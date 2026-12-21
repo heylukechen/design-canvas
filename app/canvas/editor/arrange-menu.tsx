@@ -62,6 +62,9 @@ type Item =
     }
   | "separator"
 
+/** Room the menu keeps from the window's edges, in px. */
+const MARGIN = 8
+
 export function ArrangeMenu() {
   const pos = React.useSyncExternalStore(
     arrangeMenu.subscribe,
@@ -93,6 +96,21 @@ export function ArrangeMenu() {
       window.removeEventListener("keydown", key, { capture: true })
       window.removeEventListener("wheel", arrangeMenu.close)
     }
+  }, [pos])
+
+  // Measured once it's drawn: below and right of the pointer where it fits,
+  // otherwise above or to the left of it (as a native menu flips), and always
+  // inside the window. Set before the first paint, so it never jumps.
+  React.useLayoutEffect(() => {
+    const el = menu.current
+    if (!pos || !el) return
+    const { width, height } = el.getBoundingClientRect()
+    const fit = (at: number, size: number, room: number) => {
+      const p = at + size + MARGIN > room ? at - size : at
+      return Math.max(MARGIN, Math.min(p, room - size - MARGIN))
+    }
+    el.style.left = `${fit(pos.x, width, window.innerWidth)}px`
+    el.style.top = `${fit(pos.y, height, window.innerHeight)}px`
   }, [pos])
 
   if (!pos) return null
@@ -208,17 +226,13 @@ export function ArrangeMenu() {
       danger: true,
     },
   ]
-  // Kept on screen near the pointer.
-  const left = Math.min(pos.x, window.innerWidth - 260)
-  const top = Math.min(pos.y, window.innerHeight - 460)
-
   return createPortal(
     <div
       ref={menu}
       role="menu"
       aria-label="Arrange"
-      className="fixed z-[70] w-60 rounded-lg border border-border bg-card p-1 text-foreground shadow-lg"
-      style={{ left, top }}
+      className="fixed z-[70] max-h-[calc(100vh-16px)] w-60 overflow-y-auto rounded-lg border border-border bg-card p-1 text-foreground shadow-lg"
+      style={{ left: pos.x, top: pos.y }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((item, i) =>

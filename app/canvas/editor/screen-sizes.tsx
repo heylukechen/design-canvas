@@ -19,7 +19,7 @@ import { CANVAS_ITEMS } from "../registry"
 import { useCanvasItems } from "../use-canvas-items"
 import { editor } from "./editor-store"
 import { ownText, setOwnText } from "./own-text"
-import { PANEL, inset, leftEdge, tools } from "./tools-store"
+import { PANEL, inset, leftEdge, rightPanelShown, tools } from "./tools-store"
 
 const SIZES = [
   { label: "Phone S", width: 320 },
@@ -73,7 +73,7 @@ export function ScreenSizes({ item }: { item: string }) {
       if (to.length !== from.length) continue
       from.forEach((el, i) => {
         const words = ownText(el)
-        const target = to[i]
+        const target = to[i]!
         if (
           words &&
           target.getAttribute("data-src") === el.getAttribute("data-src") &&
@@ -85,7 +85,7 @@ export function ScreenSizes({ item }: { item: string }) {
   }, [item, version])
 
   if (!entry) return null
-  const right = editor.enabled ? 12 + PANEL + 12 : 12
+  const right = rightPanelShown(editor.enabled) ? 12 + PANEL + 12 : 12
   // Below the toolbar, which sits under the rulers when they're on.
   const top = inset() + 48
   return (

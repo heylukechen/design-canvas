@@ -29,6 +29,12 @@ import { selectionRect } from "./camera"
 
 const noopSubscribe = () => () => {}
 
+/**
+ * With the editor on, a narrow window keeps only the zoom level (its menu
+ * has the rest), so the editor's tool bar fits beside the bar.
+ */
+const NARROW_HIDDEN = "max-[800px]:[html[data-canvas-editor]_&]:hidden"
+
 export function CanvasControls({
   zoomLabelRef,
   onZoomIn,
@@ -61,12 +67,14 @@ export function CanvasControls({
     <div
       // Not canvas to the editor: a press here selects and draws nothing.
       data-edit-ui
+      data-zoom-bar
       className="absolute bottom-3 left-16 flex max-w-[calc(100%-5rem)] flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1"
     >
       <Button
         variant="ghost"
         size="icon-sm"
         aria-label="Zoom out"
+        className={NARROW_HIDDEN}
         onClick={onZoomOut}
       >
         <Minus />
@@ -121,6 +129,7 @@ export function CanvasControls({
         variant="ghost"
         size="icon-sm"
         aria-label="Zoom in"
+        className={NARROW_HIDDEN}
         onClick={onZoomIn}
       >
         <Plus />
@@ -130,6 +139,7 @@ export function CanvasControls({
         variant="ghost"
         size="icon-sm"
         aria-label="Fit all"
+        className={NARROW_HIDDEN}
         title="Fit all"
         onClick={onFit}
       >
@@ -139,6 +149,7 @@ export function CanvasControls({
         variant="ghost"
         size="icon-sm"
         aria-label="Reset view"
+        className={NARROW_HIDDEN}
         title="Reset view"
         onClick={onReset}
       >
@@ -160,8 +171,8 @@ export function CanvasControls({
             key={t}
             variant="ghost"
             size="icon-sm"
-            aria-label={`${t[0].toUpperCase()}${t.slice(1)} theme`}
-            title={`${t[0].toUpperCase()}${t.slice(1)} theme`}
+            aria-label={`${t.charAt(0).toUpperCase()}${t.slice(1)} theme`}
+            title={`${t.charAt(0).toUpperCase()}${t.slice(1)} theme`}
             aria-pressed={isClient && theme === t}
             onClick={() => setTheme(t)}
             className="aria-pressed:bg-muted aria-pressed:text-foreground"

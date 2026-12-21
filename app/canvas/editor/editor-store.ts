@@ -15,6 +15,12 @@
 
 import { CANVAS_KEYS } from "../storage-keys"
 import { loadEdits, saveEdits } from "./edits-storage"
+import {
+  isInstance,
+  previewProps,
+  type PropValue,
+  styleAllowed,
+} from "./instances"
 import { ownText, setOwnText } from "./own-text"
 
 /**
@@ -35,11 +41,15 @@ export type ChangeRecord = {
   /** Tag and canvas item of the first element seen, for the change list. */
   tag: string
   item: string
+  /** The JSX tag at the source line (data-layer), when the tags gave one. */
+  layer?: string
   /** The CSS this change applies; empty for a text edit. */
   props: Record<string, string>
   /** Text edits: the new text, and which of the line's elements it is. */
   text?: string
   index?: number
+  /** Prop edits on a component the code uses: \`variant\` → "secondary". */
+  prop?: { name: string; value: PropValue }
   /** Token (or "custom · value") before the first edit, and now. */
   from: string
   to: string
@@ -79,6 +89,12 @@ export type ChangeInput = {
 }
 
 export const srcOf = (el: Element) => el.getAttribute("data-src") ?? ""
+
+/** A record's JSX tag, from the source tag's data-layer, when it has one. */
+const layerOf = (el: Element): { layer?: string } => {
+  const layer = el.getAttribute("data-layer")
+  return layer ? { layer } : {}
+}
 
 /**
  * What a selected canvas-made component or shape is called — its layer name
@@ -174,6 +190,11 @@ class EditorStore {
         this.records.set(keyOf(r), r)
         continue
       }
+      if (r.prop) {
+        if (els.length) this.records.set(keyOf(r), r)
+        else this.stale.push(r)
+        continue
+      }
       if (r.text !== undefined) {
         const el = els[r.index ?? 0]
         if (!el || !ownText(el)) {
@@ -197,7 +218,25 @@ class EditorStore {
       }
       this.records.set(keyOf(r), r)
     }
+    for (const src of this.propSources()) this.showProps(src)
     this.emit(this.stale.length > 0)
+  }
+
+  /** Source lines with prop edits. */
+  private propSources() {
+    return new Set(
+      [...this.records.values()].filter((r) => r.prop).map((r) => r.src)
+    )
+  }
+
+  /** Preview a line's prop edits on each element it renders. */
+  private showProps(src: string) {
+    const overrides = Object.fromEntries(
+      [...this.records.values()]
+        .filter((r) => r.src === src && r.prop)
+        .map((r) => [r.prop!.name, r.prop!.value])
+    )
+    for (const el of bySrc(src)) previewProps(el, overrides)
   }
 
   /** Forget everything in memory (not what's saved): the other mode's edits. */
@@ -302,8 +341,10 @@ class EditorStore {
   ) {
     const op: Op = { entries: [], texts: [], records: [] }
     const sources = new Map<string, HTMLElement>()
+    // A component's look is its props, and its insides are its own.
     for (const el of targets)
-      if (!sources.has(srcOf(el))) sources.set(srcOf(el), el)
+      if (styleAllowed(el, change.control) && !sources.has(srcOf(el)))
+        sources.set(srcOf(el), el)
 
     for (const [src, first] of sources) {
       const key = keyOf({ src, control: change.control })
@@ -316,6 +357,7 @@ class EditorStore {
           control: change.control,
           label: change.label,
           tag: first.tagName.toLowerCase(),
+          ...layerOf(first),
           item:
             first
               .closest("[data-canvas-item]")
@@ -337,6 +379,53 @@ class EditorStore {
     this.commit(op)
   }
 
+  /**
+   * Set a prop on the components selected (and every element their lines
+   * render), as one change. \`base\` is an element's value in the code; set
+   * back to it, the edit goes.
+   */
+  applyProp(
+    prop: { name: string; label: string; value: PropValue },
+    base: (el: HTMLElement) => PropValue,
+    targets: HTMLElement[] = this.live()
+  ) {
+    const op: Op = { entries: [], texts: [], records: [] }
+    const sources = new Map<string, HTMLElement>()
+    for (const el of targets)
+      if (isInstance(el) && !sources.has(srcOf(el))) sources.set(srcOf(el), el)
+    for (const [src, first] of sources) {
+      const control = `prop-${prop.name}`
+      const key = keyOf({ src, control })
+      const before = this.records.get(key)
+      const from = before?.from ?? String(base(first))
+      const to = String(prop.value)
+      if (!before && from === to) continue
+      op.records.push({
+        key,
+        before,
+        after:
+          from === to
+            ? undefined
+            : {
+                src,
+                control,
+                label: prop.label,
+                tag: first.tagName.toLowerCase(),
+                ...layerOf(first),
+                item:
+                  first
+                    .closest("[data-canvas-item]")
+                    ?.getAttribute("data-canvas-item") ?? "",
+                props: {},
+                prop: { name: prop.name, value: prop.value },
+                from,
+                to,
+              },
+      })
+    }
+    this.commit(op)
+  }
+
   /** Replace one element's own text, as one change. */
   applyText(el: HTMLElement, text: string) {
     const src = srcOf(el)
@@ -349,6 +438,7 @@ class EditorStore {
       control: `text-${index}`,
       label: "Text",
       tag: el.tagName.toLowerCase(),
+      ...layerOf(el),
       item:
         el.closest("[data-canvas-item]")?.getAttribute("data-canvas-item") ??
         "",
@@ -435,7 +525,12 @@ class EditorStore {
 
   /** Bring current style edits onto elements that just mounted under `root`. */
   reapply(root: Element) {
+    for (const src of this.propSources()) {
+      const sel = `[data-src="${CSS.escape(src)}"]`
+      if (root.matches(sel) || root.querySelector(sel)) this.showProps(src)
+    }
     for (const r of this.records.values()) {
+      if (r.prop) continue
       const sel = `[data-src="${CSS.escape(r.src)}"]`
       if (r.text !== undefined) {
         // Retyped words too, on the element the edit was made on.
@@ -462,7 +557,7 @@ class EditorStore {
   /** The style edits on one source line, for copying (clipboard.ts). */
   editsOf(src: string) {
     return [...this.records.values()].filter(
-      (r) => r.src === src && r.text === undefined
+      (r) => r.src === src && r.text === undefined && !r.prop
     )
   }
 
@@ -582,11 +677,15 @@ class EditorStore {
     // Undo walks back in reverse, so a record changed twice in one op ends up
     // at its first "before".
     const steps = side === "before" ? [...op.records].reverse() : op.records
+    const props = new Set<string>()
     for (const step of steps) {
       const r = step[side]
       if (r) this.records.set(step.key, r)
       else this.records.delete(step.key)
+      const either = step.before ?? step.after
+      if (either?.prop) props.add(either.src)
     }
+    for (const src of props) this.showProps(src)
   }
 
   undo() {

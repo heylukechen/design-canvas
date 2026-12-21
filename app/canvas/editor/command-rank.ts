@@ -6,7 +6,7 @@
 export type Searchable = { label: string; words?: string }
 
 const wordStart = (text: string, i: number) =>
-  i === 0 || /[\s\-/·]/.test(text[i - 1])
+  i === 0 || /[\s\-/·]/.test(text.charAt(i - 1))
 
 /** How well one word matches: 0 for none. */
 function scoreWord(label: string, words: string, q: string) {

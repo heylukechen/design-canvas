@@ -8,8 +8,9 @@
 // tag loses to a later {...props} spread, so a component like <Button> ends up
 // with the call site's location rather than its own.
 //
-// Wired up in next.config.ts: canvas previews, and the components they are
-// made of, in every build (unless NEXT_PUBLIC_CANVAS_EDITOR=0).
+// Wired up by with-design-canvas.cjs: canvas previews, and the components
+// they are made of, in `next dev` (and in a build with
+// NEXT_PUBLIC_CANVAS_EDITOR=1).
 
 // Turbopack runs loaders as CommonJS, so this file uses require().
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -24,6 +25,10 @@ const SKIP = new Set([
   "React.Suspense",
 ])
 
+/**
+ * @this {{ resourcePath: string }}
+ * @param {string} source
+ */
 module.exports = function sourceTagLoader(source) {
   const file = this.resourcePath
   const rel = path.relative(process.cwd(), file).split(path.sep).join("/")
@@ -35,7 +40,9 @@ module.exports = function sourceTagLoader(source) {
     ts.ScriptKind.TSX
   )
 
+  /** @type {[number, string][]} */
   const inserts = []
+  /** @param {import("typescript").Node} node */
   const visit = (node) => {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const name = node.tagName.getText(sf)

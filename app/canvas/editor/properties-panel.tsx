@@ -13,6 +13,8 @@ import { CONTROLS, SECTIONS, SPLIT_GROUPS } from "./controls"
 import { editor, layerLabel, peersOf, shortSrc, srcOf } from "./editor-store"
 import { ExportSection } from "./export-section"
 import { ImageSection } from "./image-section"
+import { ComponentPartSection, InstanceSection } from "./instance-section"
+import { isComponentPart, isInstance } from "./instances"
 import { usePlacedLayer } from "./nesting"
 import { hasOwnText, ownText } from "./own-text"
 import { Section, TokenSelect } from "./panel-fields"
@@ -25,7 +27,7 @@ import {
 import { PositionSize } from "./position-size"
 import { startTextEdit } from "./text-edit"
 import { texts } from "./texts-store"
-import { panelTop, tools } from "./tools-store"
+import { panelTop, rightPanelShown, tools } from "./tools-store"
 
 type View = "properties" | "changes"
 
@@ -46,6 +48,8 @@ export function PropertiesPanel({
   const [view, setView] = React.useState<View>("properties")
   const views: View[] = ["properties", "changes"]
   const changes = editor.changes()
+  // A window too narrow for both side panels shows the open one only.
+  if (!rightPanelShown(true)) return null
 
   return (
     <aside
@@ -132,6 +136,10 @@ function PropertiesView() {
   const isImage = el.hasAttribute("data-canvas-image")
   const auto = hasAutoLayout(el)
   const isComponent = el.hasAttribute("data-canvas-component")
+  // A component the card's code uses is edited by its props too, and a
+  // component's insides (a components/ui line) not at all.
+  const part = !isComponent && isComponentPart(el)
+  const instance = !isComponent && !part && isInstance(el)
   const hasText = hasOwnText(el) || el.hasAttribute("data-canvas-text")
   // An image's look is its own section; of the shared controls it keeps
   // the fill (shows behind Contain) and the border.
@@ -161,8 +169,9 @@ function PropertiesView() {
       (c.section !== "Text" || hasText) &&
       // An auto layout frame has its own Layout section.
       !(auto && AUTO_CONTROLS.includes(c.control)) &&
-      // A placed component's look is its props (below); it keeps opacity.
-      (!isComponent || c.control === "opacity")
+      // A component's look is its props (below); it keeps opacity.
+      (!(isComponent || instance) || c.control === "opacity") &&
+      !part
   )
 
   return (
@@ -172,7 +181,8 @@ function PropertiesView() {
           <span className="type-label-md">
             {els.length > 1
               ? `${els.length} elements`
-              : (layerLabel(el) ?? `<${el.tagName.toLowerCase()}>`)}
+              : (layerLabel(el) ??
+                `<${(instance && el.getAttribute("data-layer")) || el.tagName.toLowerCase()}>`)}
           </span>
           <span
             className="type-small truncate text-muted-foreground"
@@ -195,9 +205,15 @@ function PropertiesView() {
 
       <AlignRow />
 
-      {isImage ? <ImageSection el={el} cs={cs} /> : <PositionSize el={el} />}
+      {isImage ? (
+        <ImageSection el={el} cs={cs} />
+      ) : (
+        !instance && !part && <PositionSize el={el} />
+      )}
 
       <PlacedExtras el={el} />
+      {instance && <InstanceSection el={el} />}
+      {part && <ComponentPartSection el={el} />}
 
       {SECTIONS.map((section) => {
         const controls = visible.filter((c) => c.section === section)
@@ -245,7 +261,7 @@ function PropertiesView() {
         )
       })}
 
-      {hasOwnText(el) && !el.closest("[data-canvas-copy]") && (
+      {hasOwnText(el) && !part && !el.closest("[data-canvas-copy]") && (
         <Section title="Content">
           <div className="flex items-center gap-2">
             <span

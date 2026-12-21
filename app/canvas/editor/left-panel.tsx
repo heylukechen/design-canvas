@@ -53,7 +53,13 @@ import { images } from "./images-store"
 import { ownText } from "./own-text"
 import { trackPointer } from "./placed-store"
 import type { CanvasShape } from "./shapes-store"
-import { LEFT_PANEL, RULER, panelTop, tools } from "./tools-store"
+import {
+  LEFT_PANEL,
+  RULER,
+  panelTop,
+  rightPanelShown,
+  tools,
+} from "./tools-store"
 
 /**
  * The left panel, as in Figma: Layers — one list of what's on the canvas:
@@ -68,7 +74,7 @@ export function LeftPanel() {
   const tab = tools.leftPanel
   if (!tab) return null
   const side = tools.rulers ? RULER + 8 : 12
-  const top = panelTop(editor.enabled)
+  const top = panelTop(rightPanelShown(editor.enabled))
   return (
     <aside
       aria-label="Layers and assets"
@@ -164,17 +170,17 @@ function buildTree(root: Element, counts: Map<string, number>): LayerNode[] {
 function orderNodes(nodes: LayerNode[]): LayerNode[] {
   const slots = nodes.flatMap((n, i) => (entityOf(n.el) ? [i] : []))
   if (slots.length < 2) return nodes
-  const flow = !!nodes[slots[0]].el.parentElement?.hasAttribute("data-auto")
+  const flow = !!nodes[slots[0]!]!.el.parentElement?.hasAttribute("data-auto")
   const sorted = sortLayers(
     slots.map((i) => ({
-      node: nodes[i],
-      el: nodes[i].el,
-      rec: entityOf(nodes[i].el)!.rec,
+      node: nodes[i]!,
+      el: nodes[i]!.el,
+      rec: entityOf(nodes[i]!.el)!.rec,
     })),
     flow
   )
   const out = [...nodes]
-  slots.forEach((slot, k) => (out[slot] = sorted[k].node))
+  slots.forEach((slot, k) => (out[slot] = sorted[k]!.node))
   return out
 }
 

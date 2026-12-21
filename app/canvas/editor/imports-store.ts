@@ -165,20 +165,6 @@ export function loadImports(): CanvasImport[] {
   }
 }
 
-/**
- * Write the list from outside the store; false when it's over
- * the limit or storage is full — the caller says so, nothing is dropped.
- */
-export function saveImports(list: CanvasImport[]) {
-  if (list.length > MAX) return false
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify({ v: VERSION, list }))
-    return true
-  } catch {
-    return false // full or unavailable
-  }
-}
-
 export const newImportId = newId
 
 /**

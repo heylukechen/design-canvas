@@ -1,7 +1,5 @@
 "use client"
 
-import * as React from "react"
-
 import { editor } from "./editor-store"
 import { SPACING } from "./tokens"
 import { inView, tools } from "./tools-store"
@@ -42,18 +40,20 @@ function paddingAndGaps(el: HTMLElement, out: Scene) {
   const s = scaleOf(el, r)
   const cs = getComputedStyle(el)
   const n = (v: string) => parseFloat(v) || 0
-  const [bt, br, bb, bl] = [
+  const four = (sides: string[]) =>
+    sides.map(n) as [number, number, number, number]
+  const [bt, br, bb, bl] = four([
     cs.borderTopWidth,
     cs.borderRightWidth,
     cs.borderBottomWidth,
     cs.borderLeftWidth,
-  ].map(n)
-  const [pt, pr, pb, pl] = [
+  ])
+  const [pt, pr, pb, pl] = four([
     cs.paddingTop,
     cs.paddingRight,
     cs.paddingBottom,
     cs.paddingLeft,
-  ].map(n)
+  ])
   const inner = {
     l: r.left + bl * s,
     t: r.top + bt * s,
@@ -89,8 +89,8 @@ function paddingAndGaps(el: HTMLElement, out: Scene) {
     .map((k) => k.getBoundingClientRect())
     .filter((k) => k.width > 0 && k.height > 0)
   for (let i = 0; i < kids.length - 1; i++) {
-    const a = kids[i]
-    const b = kids[i + 1]
+    const a = kids[i]!
+    const b = kids[i + 1]!
     const top = Math.max(a.top, b.top)
     const bottom = Math.min(a.bottom, b.bottom)
     const left = Math.max(a.left, b.left)

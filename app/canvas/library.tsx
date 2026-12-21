@@ -80,6 +80,11 @@ export type LibraryEntry = {
   render: (p: Props) => React.ReactNode
   /** The JSX that makes this, for the export. */
   jsx: (this: LibraryEntry, p: Props) => string
+  /**
+   * The component itself, and which of `props` it takes by that name, so a
+   * card's own <Button variant="…"> gets the same fields in the panel.
+   */
+  instance?: { of: React.ElementType; props: string[] }
 }
 
 const text = (name: string, label: string, def: string): PropDef => ({
@@ -182,6 +187,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Button${attrs(this, p, ["label"])}>${p.label}</Button>`
     },
+    instance: { of: Button, props: ["variant", "size", "disabled"] },
   },
   {
     id: "badge",
@@ -198,6 +204,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Badge${attrs(this, p, ["label"])}>${p.label}</Badge>`
     },
+    instance: { of: Badge, props: ["variant"] },
   },
   {
     id: "input",
@@ -223,6 +230,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Input${p.value ? ` defaultValue="${p.value}"` : ""} placeholder="${p.placeholder}"${p.disabled ? " disabled" : ""}${p.invalid ? " aria-invalid" : ""} />`
     },
+    instance: { of: Input, props: ["placeholder", "disabled"] },
   },
   {
     id: "textarea",
@@ -246,6 +254,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Textarea${p.value ? ` defaultValue="${p.value}"` : ""} placeholder="${p.placeholder}"${p.disabled ? " disabled" : ""} />`
     },
+    instance: { of: Textarea, props: ["placeholder", "disabled"] },
   },
   {
     id: "checkbox",
@@ -257,6 +266,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Checkbox${p.checked ? " defaultChecked" : ""}${p.disabled ? " disabled" : ""} />`
     },
+    instance: { of: Checkbox, props: ["disabled"] },
   },
   {
     id: "switch",
@@ -268,6 +278,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Switch${p.checked ? " defaultChecked" : ""}${p.disabled ? " disabled" : ""} />`
     },
+    instance: { of: Switch, props: ["disabled"] },
   },
   {
     id: "avatar",
@@ -286,6 +297,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Avatar${attrs(this, p, ["initials"])}><AvatarFallback>${p.initials}</AvatarFallback></Avatar>`
     },
+    instance: { of: Avatar, props: ["size"] },
   },
   {
     id: "progress",
@@ -299,6 +311,8 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Progress value={${p.value}} />`
     },
+    // Its value is a number in code: shown, not changed.
+    instance: { of: Progress, props: [] },
   },
   {
     id: "separator",
@@ -324,6 +338,7 @@ export const LIBRARY: LibraryEntry[] = [
         ? `<Separator orientation="vertical" />`
         : `<Separator />`
     },
+    instance: { of: Separator, props: ["orientation"] },
   },
   {
     id: "label",
@@ -432,6 +447,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Alert${attrs(this, p, ["title", "description"])}><AlertTitle>${p.title}</AlertTitle><AlertDescription>${p.description}</AlertDescription></Alert>`
     },
+    instance: { of: Alert, props: ["variant"] },
   },
   {
     id: "tabs",
@@ -439,11 +455,7 @@ export const LIBRARY: LibraryEntry[] = [
     group: "Molecules",
     importFrom: "@/components/ui/tabs",
     props: [
-      text(
-        "items",
-        "Items (comma-separated)",
-        "Overview, Members, Billing"
-      ),
+      text("items", "Items (comma-separated)", "Overview, Members, Billing"),
       text("active", "Active", "Overview"),
     ],
     render: (p) => (
@@ -484,6 +496,7 @@ export const LIBRARY: LibraryEntry[] = [
     jsx(p) {
       return `<Card${attrs(this, p, ["title", "description"])}><CardHeader><CardTitle>${p.title}</CardTitle><CardDescription>${p.description}</CardDescription></CardHeader></Card>`
     },
+    instance: { of: Card, props: ["size"] },
   },
   {
     id: "breadcrumb",
@@ -491,11 +504,7 @@ export const LIBRARY: LibraryEntry[] = [
     group: "Molecules",
     importFrom: "@/components/ui/breadcrumb",
     props: [
-      text(
-        "items",
-        "Trail (comma-separated)",
-        "Projects, Website, Settings"
-      ),
+      text("items", "Trail (comma-separated)", "Projects, Website, Settings"),
     ],
     render: (p) => {
       const trail = list(String(p.items))
@@ -715,7 +724,7 @@ export function swapProps(
         !(d.name in out) && sameName(old.name, d.name) && d.type === old.type
     )
     if (!next) continue
-    const v = props[old.name]
+    const v = props[old.name]!
     if (typeof v !== typeof next.default) continue
     if (next.type === "enum" && !next.options.includes(String(v))) continue
     out[next.name] = v

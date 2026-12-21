@@ -1,6 +1,7 @@
 // In-place text editing on the canvas: double-click in edit mode.
 
 import { editor } from "./editor-store"
+import { isComponentPart } from "./instances"
 import { hasOwnText, ownText, textNodes } from "./own-text"
 
 /** Several lines of typing: runs of spaces collapse, the line breaks stay. */
@@ -19,7 +20,13 @@ export const tidyLines = (text: string) =>
  */
 export function startTextEdit(el: HTMLElement) {
   // Screen-size copies show the code's text; type on the canvas item itself.
-  if (!hasOwnText(el) || editor.editing || el.closest("[data-canvas-copy]")) {
+  // A component's own words (a components/ui line) would change every use.
+  if (
+    !hasOwnText(el) ||
+    editor.editing ||
+    el.closest("[data-canvas-copy]") ||
+    isComponentPart(el)
+  ) {
     return false
   }
 
@@ -42,8 +49,8 @@ export function startTextEdit(el: HTMLElement) {
 
   const own = textNodes(el).filter((n) => n.data.trim())
   const range = document.createRange()
-  range.setStart(own[0], 0)
-  const last = own[own.length - 1]
+  range.setStart(own[0]!, 0)
+  const last = own[own.length - 1]!
   range.setEnd(last, last.data.length)
   const selection = window.getSelection()
   selection?.removeAllRanges()

@@ -110,7 +110,7 @@ async function toDataUrl(url: string) {
 const cssOf = (cs: CSSStyleDeclaration) => {
   let css = ""
   for (let i = 0; i < cs.length; i++)
-    css += `${cs[i]}:${cs.getPropertyValue(cs[i])};`
+    css += `${cs.item(i)}:${cs.getPropertyValue(cs.item(i))};`
   return css
 }
 
@@ -183,8 +183,8 @@ export async function buildSvg(el: HTMLElement) {
   const gone: Element[] = []
 
   for (let i = 0; i < from.length; i++) {
-    const o = from[i]
-    const c = to[i]
+    const o = from[i]!
+    const c = to[i]!
     const mark = o.closest(SKIP)
     if (mark && el.contains(mark) && mark !== el) {
       if (mark === o) gone.push(c)

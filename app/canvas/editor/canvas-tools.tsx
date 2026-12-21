@@ -78,7 +78,14 @@ import { QuickActions, quickActions } from "./quick-actions"
 import { shortcuts, ShortcutsSheet } from "./shortcuts"
 import { ScreenSizes } from "./screen-sizes"
 import { type DrawnKind } from "./shapes-store"
-import { crowded, inset, sides, tools, type DesignTool } from "./tools-store"
+import {
+  crowded,
+  inset,
+  rightPanelShown,
+  sides,
+  tools,
+  type DesignTool,
+} from "./tools-store"
 
 /**
  * The editor's bars, laid out as Figma's: at the bottom centre the tools that
@@ -105,9 +112,9 @@ export function CanvasTools() {
   const design = tools.mode === "design"
   // Centred between the side panels, or over the window when it doesn't fit
   // there (the panels then start below it).
-  const gap = crowded(editor.enabled)
-    ? { left: 0, right: 0 }
-    : sides(editor.enabled)
+  const rightOpen = rightPanelShown(editor.enabled)
+  const gap = crowded(rightOpen) ? { left: 0, right: 0 } : sides(rightOpen)
+  const centre = `calc(${gap.left}px + (100vw - ${gap.left + gap.right}px) / 2)`
   const bar = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
     const el = bar.current
@@ -116,10 +123,28 @@ export function CanvasTools() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // The tool bar shares the bottom edge with the canvas's zoom bar (bottom
+  // left): measured, so a narrow window moves the tool bar off it.
+  const tray = React.useRef<HTMLDivElement>(null)
+  const [bottom, setBottom] = React.useState({ half: 0, zoomRight: 0 })
+  React.useEffect(() => {
+    const el = tray.current
+    const zoom = document.querySelector("[data-zoom-bar]")
+    if (!el) return
+    const measure = () =>
+      setBottom({
+        half: el.offsetWidth / 2,
+        zoomRight: zoom?.getBoundingClientRect().right ?? 0,
+      })
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    if (zoom) ro.observe(zoom)
+    return () => ro.disconnect()
+  }, [])
   React.useEffect(() => tools.watchWindow(), [])
   // Tell the canvas what the panels and bars cover, for Fit all.
   React.useEffect(() => {
-    const side = sides(editor.enabled)
+    const side = sides(rightOpen)
     publishViewInsets({
       left: side.left,
       right: side.right,
@@ -159,10 +184,7 @@ export function CanvasTools() {
         aria-label="View"
         className="fixed z-50 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-border bg-background p-1 shadow-sm"
         ref={bar}
-        style={{
-          top: inset(),
-          left: `calc(${gap.left}px + (100vw - ${gap.left + gap.right}px) / 2)`,
-        }}
+        style={{ top: inset(), left: centre }}
       >
         <ToolButton
           pressed={!!tools.leftPanel}
@@ -218,9 +240,11 @@ export function CanvasTools() {
       <div
         role="toolbar"
         aria-label="Tools"
+        ref={tray}
         className="fixed bottom-3 z-50 flex -translate-x-1/2 items-center gap-0.5 rounded-[10px] border border-border bg-background p-1 shadow-md"
         style={{
-          left: `calc(${gap.left}px + (100vw - ${gap.left + gap.right}px) / 2)`,
+          // Centred, but clear of the zoom bar and inside the window.
+          left: `clamp(${bottom.zoomRight + 8 + bottom.half}px, ${centre}, 100vw - ${12 + bottom.half}px)`,
         }}
       >
         {design ? <DesignTools /> : <AnnotateTools />}
@@ -254,7 +278,10 @@ export function CanvasTools() {
               ) : (
                 <MessageSquare className="size-3.5" />
               )}
-              {m === "design" ? "Design" : "Annotate"}
+              {/* Icons only in a narrow window, to leave the zoom bar room. */}
+              <span className="max-[640px]:sr-only">
+                {m === "design" ? "Design" : "Annotate"}
+              </span>
             </button>
           ))}
         </div>
@@ -287,7 +314,7 @@ function DesignTools() {
     isShapeTool(tools.designTool) && tools.designTool !== "frame"
       ? tools.designTool
       : lastShape
-  const shape = SHAPE_TOOLS.find((t) => t.tool === current) ?? SHAPE_TOOLS[0]
+  const shape = SHAPE_TOOLS.find((t) => t.tool === current) ?? SHAPE_TOOLS[0]!
   const pick = (tool: DesignTool) =>
     tools.setDesignTool(tools.designTool === tool ? "select" : tool)
   return (

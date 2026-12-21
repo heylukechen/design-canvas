@@ -16,15 +16,13 @@ import { compileSchema, decodeBinarySchema } from "kiwi-schema"
 import { inflateSync, unzlibSync } from "fflate"
 import { decompress as unzstd } from "fzstd"
 
-import tokens from "@/public/design-tokens/tokens.json"
+import tokens from "../tokens.json"
 import { innerSrc } from "./imports-store"
 import { RADII } from "./tokens"
 
 const META = ["<!--(figmeta)", "(/figmeta)-->"] as const
 const DATA = ["<!--(figma)", "(/figma)-->"] as const
 const MAX_NODES = 2000
-
-export const isFigmaPaste = (html: string) => html.includes(DATA[0])
 
 type Guid = { sessionID: number; localID: number }
 type Color = { r: number; g: number; b: number; a: number }
@@ -217,9 +215,9 @@ export function pathFromCommands(bytes: Uint8Array) {
   const out: string[] = []
   let at = 0
   while (at < bytes.length) {
-    const cmd = bytes[at++]
+    const cmd = bytes[at++]!
     if (cmd > 4) return null
-    const n = ARGS[cmd]
+    const n = ARGS[cmd]!
     if (at + n * 4 > bytes.length) return null
     const nums: string[] = []
     for (let i = 0; i < n; i++) {
@@ -228,9 +226,9 @@ export function pathFromCommands(bytes: Uint8Array) {
       if (!Number.isFinite(v) || Math.abs(v) > 100_000) return null
       nums.push(String(Math.round(v * 100) / 100))
     }
-    out.push(LETTER[cmd] + nums.join(" "))
+    out.push(LETTER[cmd]! + nums.join(" "))
   }
-  return out.length && out[0].startsWith("M") ? out.join(" ") : null
+  return out[0]?.startsWith("M") ? out.join(" ") : null
 }
 
 // --- Values -----------------------------------------------------------------
@@ -310,8 +308,9 @@ function background(paints: Paint[] = []) {
   }
   // A single solid fill is a plain colour, so the panel reads it as one.
   const solid = paints.filter(shown)
-  if (layers.length === 1 && solid.length === 1 && solid[0].type === "SOLID") {
-    return { "background-color": color(solid[0].color!, solid[0].opacity ?? 1) }
+  const only = solid.length === 1 ? solid[0] : undefined
+  if (layers.length === 1 && only?.type === "SOLID") {
+    return { "background-color": color(only.color!, only.opacity ?? 1) }
   }
   return layers.length ? { background: layers.join(", ") } : {}
 }
@@ -405,7 +404,7 @@ export function figmaToHtml(
   if (!roots.length) return null
 
   const name =
-    roots.length === 1 ? roots[0].name || "Figma frame" : "Figma selection"
+    roots.length === 1 ? roots[0]!.name || "Figma frame" : "Figma selection"
   const file =
     name
       .replace(/[^\w-]+/g, "-")
@@ -788,7 +787,7 @@ export function figmaToHtml(
 
   let root: HTMLElement | null
   if (roots.length === 1)
-    root = render(roots[0], null, NO_PATH, new Map(), new Map())
+    root = render(roots[0]!, null, NO_PATH, new Map(), new Map())
   else {
     // Several layers: a box around them, each placed where it was.
     const xs = roots.map((r) => r.transform?.m02 ?? 0)
@@ -796,8 +795,8 @@ export function figmaToHtml(
     const minX = Math.min(...xs)
     const minY = Math.min(...ys)
     const box = { type: "FRAME", name, frameMaskDisabled: true } as Node
-    const maxX = Math.max(...roots.map((r, i) => xs[i] + (r.size?.x ?? 0)))
-    const maxY = Math.max(...roots.map((r, i) => ys[i] + (r.size?.y ?? 0)))
+    const maxX = Math.max(...roots.map((r, i) => xs[i]! + (r.size?.x ?? 0)))
+    const maxY = Math.max(...roots.map((r, i) => ys[i]! + (r.size?.y ?? 0)))
     box.size = { x: maxX - minX, y: maxY - minY }
     root = render(box, null, NO_PATH, new Map(), new Map())
     for (const r of roots) {
@@ -811,10 +810,12 @@ export function figmaToHtml(
   }
   if (!root) return null
   const w = Math.round(
-    roots.length === 1 ? (roots[0].size?.x ?? 0) : parseFloat(root.style.width)
+    roots.length === 1 ? (roots[0]!.size?.x ?? 0) : parseFloat(root.style.width)
   )
   const h = Math.round(
-    roots.length === 1 ? (roots[0].size?.y ?? 0) : parseFloat(root.style.height)
+    roots.length === 1
+      ? (roots[0]!.size?.y ?? 0)
+      : parseFloat(root.style.height)
   )
   return {
     name: name.slice(0, 80),

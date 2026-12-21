@@ -633,7 +633,7 @@ function ComponentSection({ rec }: { rec: CanvasComponent }) {
 }
 
 /** A text prop: commits on Enter or when you click away. */
-function PropText({
+export function PropText({
   label,
   value,
   onCommit,

@@ -38,7 +38,7 @@ export function validCustom(kind: CustomKind, v: string) {
   const [size, weight] = v.split("/")
   return (
     /^\d{1,3}(\.\d)?$/.test(size ?? "") &&
-    +size >= 1 &&
+    Number(size) >= 1 &&
     /^[1-9]00$/.test(weight ?? "")
   )
 }
@@ -562,7 +562,7 @@ export const CONTROLS: Control[] = [
     css: (id): Record<string, string> => {
       const own = customValue(id)
       if (own !== null) {
-        const [size, weight] = own.split("/")
+        const [size, weight = ""] = own.split("/")
         return { "font-size": `${size}px`, "font-weight": weight }
       }
       const t = TYPE.find((t) => t.id === id)!

@@ -147,7 +147,7 @@ async function placeNow(
   const sel = editor.live()
   const target =
     sel.length === 1
-      ? (entityOf(sel[0])?.rec as CanvasShape | undefined)
+      ? (entityOf(sel[0]!)?.rec as CanvasShape | undefined)
       : undefined
   const into =
     !at &&

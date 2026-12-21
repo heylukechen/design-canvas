@@ -62,6 +62,8 @@ class ToolsStore {
   guides: Guides = { h: [], v: [] }
   /** The toolbar's width, measured, to tell when it fits between the panels. */
   toolbarWidth = 0
+  /** The left panel a narrow window closed, to open again when it widens. */
+  private closedForRoom: "layers" | "assets" | null = null
   private loaded = false
   private version = 0
   private listeners = new Set<() => void>()
@@ -76,16 +78,32 @@ class ToolsStore {
     this.toolbarWidth = w
     this.emit()
   }
-  /** Re-lay the panels when the window resizes past where the toolbar fits. */
+  /**
+   * Re-lay the panels when the window resizes past where the toolbar fits,
+   * or past where both side panels fit. Narrower than that they take turns,
+   * so the left panel closes and Properties shows; it opens again when the
+   * window has room, unless a panel was opened or closed in between.
+   */
   watchWindow() {
     let was = ""
+    let roomy = true
     const check = () => {
-      const now = `${crowded(false)}|${crowded(true)}`
+      const both = roomForBoth()
+      if (roomy && !both && this.leftPanel) {
+        this.closedForRoom = this.leftPanel
+        this.leftPanel = null
+      } else if (!roomy && both && this.closedForRoom) {
+        this.leftPanel = this.closedForRoom
+        this.closedForRoom = null
+      }
+      roomy = both
+      const now = `${crowded(false)}|${crowded(true)}|${both}`
       if (now !== was) {
         was = now
         this.emit()
       }
     }
+    check()
     window.addEventListener("resize", check)
     return () => window.removeEventListener("resize", check)
   }
@@ -157,6 +175,7 @@ class ToolsStore {
   }
   setLeftPanel = (panel: "layers" | "assets" | null) => {
     this.leftPanel = panel
+    this.closedForRoom = null
     this.emit()
   }
   toggleGrids = () => {
@@ -230,6 +249,21 @@ export const LEFT_PANEL = 280
 
 /** Top and side inset for panels: past the rulers when they're on. */
 export const inset = () => (tools.rulers ? RULER + 8 : 12)
+
+/** Least canvas kept between the side panels; narrower, they take turns. */
+const MIN_CANVAS = 240
+
+/** Whether the window has room for both side panels with canvas between. */
+export const roomForBoth = () =>
+  typeof window === "undefined" ||
+  window.innerWidth - 2 * inset() - LEFT_PANEL - PANEL >= MIN_CANVAS
+
+/**
+ * Whether the Properties panel shows: in edit mode, unless the Layers panel
+ * is open in a window too narrow for both.
+ */
+export const rightPanelShown = (enabled: boolean) =>
+  enabled && (!tools.leftPanel || roomForBoth())
 
 /** Space the side panels take from the window's edges. */
 export const sides = (rightOpen: boolean) => ({

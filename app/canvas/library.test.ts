@@ -17,7 +17,7 @@ describe("the component library (library.tsx)", () => {
     expect(new Set(ids).size).toBe(ids.length)
     for (const e of LIBRARY) {
       expect(e.id).toMatch(/^[a-z0-9-]{1,40}$/)
-      expect(e.name[0]).toBe(e.name[0].toUpperCase())
+      expect(e.name.charAt(0)).toBe(e.name.charAt(0).toUpperCase())
     }
   })
   it("gives every prop a default of its own type, and enums one of their options", () => {

@@ -11,6 +11,7 @@ import {
   type Near,
   type Point,
 } from "./annotations-store"
+import { arrangeMenu } from "./arrange-menu"
 import { pickImage } from "./canvas-images"
 import { shortSrc, srcOf } from "./editor-store"
 import { ownText } from "./own-text"
@@ -133,7 +134,8 @@ export function AnnotationsLayer() {
       n: "note",
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return
+      // The right-click menu has the keys while it's open.
+      if (arrangeMenu.get() || isTyping(e.target)) return
       const mod = e.metaKey || e.ctrlKey
       const key = !mod && !e.altKey && !e.shiftKey ? e.key.toLowerCase() : ""
       const annotating = tools.mode === "annotate"
@@ -264,7 +266,7 @@ export function AnnotationsLayer() {
     const base = baseOf(draft.item, readFrame())
     const rel = { x: p.x - base.x, y: p.y - base.y }
     if (draft.kind === "pen") {
-      const last = draft.points[draft.points.length - 1]
+      const last = draft.points[draft.points.length - 1]!
       if (Math.hypot(rel.x - last.x, rel.y - last.y) * c.z >= 2)
         setDraft({ ...draft, points: [...draft.points, rel] })
     } else setDraft({ ...draft, to: rel })

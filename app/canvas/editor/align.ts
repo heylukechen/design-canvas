@@ -43,8 +43,8 @@ export function distributeDeltas(boxes: Box[], axis: "x" | "y") {
     .sort((p, q) => start(p.b) - start(q.b))
   const out = boxes.map(() => ({ dx: 0, dy: 0 }))
   if (order.length < 3) return out
-  const first = order[0].b
-  const last = order[order.length - 1].b
+  const first = order[0]!.b
+  const last = order[order.length - 1]!.b
   const total = order.reduce((a, o) => a + size(o.b), 0)
   const gap =
     (start(last) + size(last) - start(first) - total) / (order.length - 1)
@@ -73,7 +73,7 @@ function homeOf(m: Mover): Box | null {
 export function alignState() {
   const movers = moversOf(editor.live())
   return {
-    align: movers.length > 1 || (movers.length === 1 && !!homeOf(movers[0])),
+    align: movers.length > 1 || (movers.length === 1 && !!homeOf(movers[0]!)),
     distribute: movers.length > 2,
     tidy: movers.length > 1,
   }
@@ -82,7 +82,7 @@ export function alignState() {
 function moveBy(movers: Mover[], deltas: { dx: number; dy: number }[]) {
   // Saved together, so they undo as one step.
   movers.forEach((m, i) =>
-    m.set(m.from.x + deltas[i].dx, m.from.y + deltas[i].dy, true)
+    m.set(m.from.x + deltas[i]!.dx, m.from.y + deltas[i]!.dy, true)
   )
 }
 
@@ -90,7 +90,7 @@ export function alignSelection(how: Align) {
   const movers = moversOf(editor.live())
   if (!movers.length) return false
   const boxes = movers.map((m) => boxOf(m.el))
-  const ref = movers.length > 1 ? union(boxes) : homeOf(movers[0])
+  const ref = movers.length > 1 ? union(boxes) : homeOf(movers[0]!)
   if (!ref) return false
   moveBy(movers, alignDeltas(boxes, ref, how))
   return true

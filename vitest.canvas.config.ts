@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["app/canvas/**/*.test.ts"],
+    include: ["app/canvas/**/*.test.ts", "bin/**/*.test.ts"],
     setupFiles: ["app/canvas/test-setup.ts"],
   },
 })

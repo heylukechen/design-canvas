@@ -96,7 +96,7 @@ describe("align and distribute (align.ts)", () => {
     ])
   })
   it("distributes by position, not by the order given", () => {
-    const shuffled = [boxes[2], boxes[0], boxes[1]]
+    const shuffled = [boxes[2]!, boxes[0]!, boxes[1]!]
     expect(distributeDeltas(shuffled, "x").map((d) => d.dx)).toEqual([0, 0, 15])
   })
 })
@@ -236,10 +236,7 @@ describe("references nest like other elements (imports-store.ts)", () => {
     expect(stored.list[0]).toMatchObject({ parent: "abcd1234", order: 2 })
     // Read back through the store's checks.
     stored.list.push({ ...stored.list[0], id: "zzzz9999", parent: "<x>" })
-    window.localStorage.setItem(
-      "design-canvas:imports",
-      JSON.stringify(stored)
-    )
+    window.localStorage.setItem("design-canvas:imports", JSON.stringify(stored))
     const { loadImports } = await import("./imports-store")
     const back = loadImports()
     expect(back).toHaveLength(1)

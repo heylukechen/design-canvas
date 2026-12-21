@@ -36,7 +36,18 @@ const cell = (s: string) => s.replace(/\|/g, "\\|")
 const rendered = (src: string) =>
   document.querySelectorAll(`[data-src="${CSS.escape(src)}"]`).length
 
+/** A prop as a JSX attribute: variant="secondary", disabled, open={false}. */
+export const jsxAttr = (name: string, value: string | boolean) =>
+  value === true
+    ? name
+    : value === false
+      ? `${name}={false}`
+      : `${name}="${value}"`
+
 function row(r: ChangeRecord) {
+  if (r.prop) {
+    return `| ${cell(r.label)} | ${cell(r.from)} | ${cell(r.to)} | prop: \`${cell(jsxAttr(r.prop.name, r.prop.value))}\` |`
+  }
   if (r.text === undefined) {
     return `| ${cell(r.label)} | ${cell(r.from)} | ${cell(r.to)} | \`${cell(css(r.props))}\` |`
   }
@@ -50,13 +61,32 @@ function row(r: ChangeRecord) {
   return `| ${cell(r.label + which)} | “${cell(r.from)}” | “${cell(r.to)}” | — |`
 }
 
-function section(src: string, records: ChangeRecord[]) {
-  const { tag, item } = records[0]
+/**
+ * The JSX tag written at a source line (\`Button\`, not the \`button\` it
+ * renders): saved with the edit, or read off the page.
+ */
+function layerOf(src: string, records: ChangeRecord[]) {
+  return (
+    records.find((r) => r.layer)?.layer ??
+    document
+      .querySelector(`[data-src="${CSS.escape(src)}"]`)
+      ?.getAttribute("data-layer") ??
+    null
+  )
+}
+
+/** The source line and its JSX tag, which check-changes.mjs reads back. */
+const sourceLine = (src: string, layer: string | null) =>
+  `Source: \`${src}\`${layer ? ` · \`<${layer}>\`` : ""}`
+
+function section(src: string, records: ChangeRecord[], level = "##") {
+  const { tag, item } = records[0]!
+  const layer = layerOf(src, records)
   const hasText = records.some((r) => r.text !== undefined)
   return [
-    `## ${shortSrc(src)} · \`<${tag}>\` in "${itemName(item)}"`,
+    `${level} ${shortSrc(src)} · \`<${layer ?? tag}>\` in "${itemName(item)}"`,
     "",
-    `Source: \`${src}\``,
+    sourceLine(src, layer),
     "",
     "| Change | From | To | CSS |",
     "| --- | --- | --- | --- |",
@@ -231,9 +261,9 @@ function referenceEditsSection(changes: ChangeRecord[]) {
         const layer =
           document
             .querySelector(`[data-src="${CSS.escape(src)}"]`)
-            ?.getAttribute("data-layer") ?? records[0].tag
+            ?.getAttribute("data-layer") ?? records[0]!.tag
         out.push(
-          `### Layer “${layer}” · \`<${records[0].tag}>\``,
+          `### Layer “${layer}” · \`<${records[0]!.tag}>\``,
           "",
           "| Change | From | To | CSS |",
           "| --- | --- | --- | --- |",
@@ -242,10 +272,11 @@ function referenceEditsSection(changes: ChangeRecord[]) {
         )
         continue
       }
+      const layer = layerOf(src, records)
       out.push(
-        `### ${shortSrc(real)} · \`<${records[0].tag}>\``,
+        `### ${shortSrc(real)} · \`<${layer ?? records[0]!.tag}>\``,
         "",
-        `Source: \`${real}\``,
+        sourceLine(real, layer),
         "",
         "| Change | From | To | CSS |",
         "| --- | --- | --- | --- |",
@@ -438,9 +469,10 @@ export function exportMarkdown(
     `# Canvas changes · ${when}`,
     "",
     "Edits made on /canvas. Apply each one at the source line given, using the",
-    "design-system class for the token (see public/design-tokens/tokens.json)",
+    "design-system class for the token (see app/canvas/tokens.json)",
     "rather than an inline style. Line numbers are as they were at export; an",
     "edit on a line that renders several elements was made to all of them.",
+    "In Claude Code, /apply-canvas-changes applies this list.",
     "",
   ]
   for (const [src, records] of bySource(
@@ -469,7 +501,7 @@ export function exportMarkdown(
       ""
     )
     for (const [src, records] of bySource(stale))
-      out.push(...section(src, records))
+      out.push(...section(src, records, "###"))
   }
   out.push(...notesSection(notes))
   return out.join("\n")
