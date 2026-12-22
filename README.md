@@ -156,6 +156,8 @@ Open <http://localhost:3000/canvas>.
 
 [Next.js](https://nextjs.org), [React](https://react.dev), [Tailwind CSS](https://tailwindcss.com), [Radix UI](https://www.radix-ui.com), [lucide](https://lucide.dev), and [shadcn/ui](https://ui.shadcn.com) components. The Figma clipboard reader uses [kiwi-schema](https://github.com/evanw/kiwi), [fflate](https://github.com/101arrowz/fflate) and [fzstd](https://github.com/101arrowz/fzstd).
 
+This is an independent project, not affiliated with or endorsed by Figma.
+
 ## License
 
 [MIT](LICENSE)
