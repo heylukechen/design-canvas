@@ -8,6 +8,7 @@ import { ClipboardCopy, FileDown, RotateCcw } from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
 
 import { annotations } from "./annotations-store"
 import { editor, shortSrc, type ChangeRecord } from "./editor-store"
@@ -104,23 +105,23 @@ export function ChangesView({ changes }: { changes: ChangeRecord[] }) {
     <>
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-3">
         {!changes.length && !stale.length && (
-          <p className="type-small text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             No changes yet. Edits you make show up here, survive a reload and
             export as instructions for Claude.
           </p>
         )}
         {[...lines].map(([src, records]) => (
           <section key={src} className="flex flex-col gap-1.5">
-            <h3 className="type-label-sm truncate" title={src}>
+            <h3 className="text-sm font-medium truncate" title={src}>
               {`<${records[0]!.tag}>`} · {shortSrc(src)}
             </h3>
             {records.map((r) => (
               <div key={r.control} className="flex items-start gap-2">
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="type-small text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {r.label}
                   </span>
-                  <span className="type-body-compact break-words">
+                  <span className="text-sm break-words">
                     {r.text !== undefined ? `“${r.from}”` : r.from} →{" "}
                     <span className="text-foreground">
                       {r.text !== undefined ? `“${r.to}”` : r.to}
@@ -142,10 +143,10 @@ export function ChangesView({ changes }: { changes: ChangeRecord[] }) {
         ))}
         {stale.length > 0 && (
           <section className="flex flex-col gap-1.5 rounded-lg border border-border p-2">
-            <h3 className="type-label-sm">
+            <h3 className="text-sm font-medium">
               Not found in the code ({stale.length})
             </h3>
-            <p className="type-small text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Saved edits whose line has moved or changed. They stay in the
               export, marked, until you clear them.
             </p>
@@ -160,11 +161,11 @@ export function ChangesView({ changes }: { changes: ChangeRecord[] }) {
           </section>
         )}
         {fallback && (
-          <textarea
+          <Textarea
             readOnly
             value={fallback}
             aria-label="Exported changes"
-            className="type-small h-40 w-full rounded-md border border-border bg-background p-2"
+            className="h-40"
             onFocus={(e) => e.currentTarget.select()}
           />
         )}
@@ -173,7 +174,7 @@ export function ChangesView({ changes }: { changes: ChangeRecord[] }) {
         {status && (
           <p
             role="status"
-            className="type-small truncate px-1 text-muted-foreground"
+            className="text-xs truncate px-1 text-muted-foreground"
             title={status}
           >
             {status}

@@ -19,18 +19,20 @@ describe("withDesignCanvas", () => {
     const dev = await config(DEV, ctx)
     expect(dev.env?.NEXT_PUBLIC_CANVAS_EDITOR).toBe("1")
     expect(dev.reactStrictMode).toBe(true)
-    expect(tsxRules(dev)).toHaveLength(2)
+    expect(tsxRules(dev)).toHaveLength(3)
 
     const build = await config(BUILD, ctx)
     expect(build.env?.NEXT_PUBLIC_CANVAS_EDITOR).toBe("0")
-    expect(build.turbopack).toBeUndefined()
+    expect(tsxRules(build)).toHaveLength(1)
+    // Cards are found either way: the built board shows them too.
+    expect(build.turbopack?.rules?.["*.ts"]).toHaveLength(3)
   })
 
   it("follows NEXT_PUBLIC_CANVAS_EDITOR either way", async () => {
     vi.stubEnv("NEXT_PUBLIC_CANVAS_EDITOR", "1")
-    expect(tsxRules(await withDesignCanvas()(BUILD, ctx))).toHaveLength(2)
+    expect(tsxRules(await withDesignCanvas()(BUILD, ctx))).toHaveLength(3)
     vi.stubEnv("NEXT_PUBLIC_CANVAS_EDITOR", "0")
-    expect(tsxRules(await withDesignCanvas()(DEV, ctx))).toBeUndefined()
+    expect(tsxRules(await withDesignCanvas()(DEV, ctx))).toHaveLength(1)
   })
 
   it("keeps the app's own env, rules and loaders", async () => {
@@ -45,7 +47,7 @@ describe("withDesignCanvas", () => {
     expect(dev.env).toEqual({ API: "x", NEXT_PUBLIC_CANVAS_EDITOR: "1" })
     expect(dev.turbopack?.rules?.["*.svg"]).toEqual(["@svgr/webpack"])
     const rules = tsxRules(dev)!
-    expect(rules).toHaveLength(3)
+    expect(rules).toHaveLength(4)
     expect(rules[0]).toEqual({ loaders: ["my-loader"] })
   })
 
@@ -56,14 +58,14 @@ describe("withDesignCanvas", () => {
     const later = withDesignCanvas(async () => ({ basePath: "/docs" }))
     const dev = await later(DEV, ctx)
     expect(dev.basePath).toBe("/docs")
-    expect(tsxRules(dev)).toHaveLength(2)
+    expect(tsxRules(dev)).toHaveLength(3)
   })
 
   it("tags only the paths asked for", async () => {
     vi.stubEnv("NEXT_PUBLIC_CANVAS_EDITOR", "")
     const include = /(^|\/)src\/ui\//
     const dev = await withDesignCanvas({}, { include })(DEV, ctx)
-    const all = (tsxRules(dev)![1]!.condition as { all: unknown[] }).all
+    const all = (tsxRules(dev)![2]!.condition as { all: unknown[] }).all
     expect(all).toContainEqual({ path: include })
   })
 })

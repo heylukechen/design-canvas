@@ -8,9 +8,12 @@
 import { GripVertical, X } from "lucide-react"
 import * as React from "react"
 
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
-import type { CanvasItem } from "./registry"
+import { Boundary, UNTAGGED } from "./boundary"
+import type { Card } from "./cards"
 import { removeCard } from "./use-canvas-items"
 
 /** Stable, ref-backed API the items call into; never changes identity. */
@@ -22,12 +25,13 @@ export type Controller = {
 
 export const MOVE_HINT_ID = "canvas-move-hint"
 const MOVE_STEP = 10
+const noChange = () => () => {}
 
 export const CanvasItemView = React.memo(function CanvasItemView({
   item,
   controller,
 }: {
-  item: CanvasItem
+  item: Card
   controller: Controller
 }) {
   const ref = React.useCallback(
@@ -36,6 +40,14 @@ export const CanvasItemView = React.memo(function CanvasItemView({
   )
   // The preview renders once; moving, copying or zooming never rerenders it.
   const preview = React.useMemo(() => item.render(), [item])
+
+  // In the browser only: a card may need something the server lacks, and one
+  // that throws there would take the page with it.
+  const mounted = React.useSyncExternalStore(
+    noChange,
+    () => true,
+    () => false
+  )
 
   const onHandleKeyDown = (e: React.KeyboardEvent) => {
     const step = e.shiftKey ? MOVE_STEP * 5 : MOVE_STEP
@@ -58,32 +70,36 @@ export const CanvasItemView = React.memo(function CanvasItemView({
       className="group/card absolute top-0 left-0 w-max"
     >
       <div className="mb-2 flex h-7 items-center gap-1">
-        <button
-          type="button"
+        <Button
+          {...UNTAGGED}
+          variant="ghost"
+          size="icon-sm"
           data-canvas-handle
           aria-label={`Move ${item.name}`}
           aria-describedby={MOVE_HINT_ID}
           onPointerDown={(e) => controller.startItemDrag(item.id, e)}
           onKeyDown={onHandleKeyDown}
-          className="flex size-7 shrink-0 cursor-default touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="cursor-default touch-none text-muted-foreground"
         >
-          <GripVertical className="size-4" aria-hidden />
-        </button>
+          <GripVertical aria-hidden />
+        </Button>
         <CopyName
           name={item.name}
           onPointerDown={(e) => controller.startItemDrag(item.id, e)}
         />
         {/* Shown when the card is pointed at or the button has focus; always
             where there is no pointer to hover with. */}
-        <button
-          type="button"
+        <Button
+          {...UNTAGGED}
+          variant="ghost"
+          size="icon-sm"
           aria-label={`Remove ${item.name} from this page`}
           title="Remove from this page. View → Code cards on this page brings it back."
           onClick={() => removeCard(item.id)}
-          className="flex size-7 shrink-0 cursor-default items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/card:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 [@media(hover:none)]:opacity-100"
+          className="cursor-default text-muted-foreground opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         >
-          <X className="size-4" aria-hidden />
-        </button>
+          <X aria-hidden />
+        </Button>
       </div>
       <div
         className="outline-1 outline-offset-4 outline-border/70 outline-dashed"
@@ -92,7 +108,7 @@ export const CanvasItemView = React.memo(function CanvasItemView({
           height: item.height === "auto" ? undefined : item.height,
         }}
       >
-        {preview}
+        <Boundary name={item.name}>{mounted && preview}</Boundary>
       </div>
     </div>
   )
@@ -128,7 +144,8 @@ function CopyName({
   if (state === "failed") {
     return (
       <span className="flex items-center gap-2">
-        <input
+        <Input
+          {...UNTAGGED}
           readOnly
           autoFocus
           value={name}
@@ -137,9 +154,9 @@ function CopyName({
           onFocus={(e) => e.currentTarget.select()}
           onBlur={() => setState("idle")}
           onKeyDown={(e) => e.key === "Escape" && setState("idle")}
-          className="type-label-sm rounded-sm bg-background px-1 text-foreground ring-1 ring-border outline-none"
+          className="h-7 w-auto bg-background dark:bg-background"
         />
-        <span className="type-small text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Copy with Ctrl/⌘ + C
         </span>
       </span>
@@ -148,18 +165,20 @@ function CopyName({
 
   return (
     <span className="group/name flex items-center gap-2">
-      <button
-        type="button"
+      <Button
+        {...UNTAGGED}
+        variant="ghost"
+        size="sm"
         onClick={copy}
         onPointerDown={onPointerDown}
-        className="type-label-sm touch-none rounded-sm px-1 text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="cursor-default touch-none px-1 hover:bg-transparent dark:hover:bg-transparent"
       >
         {name}
-      </button>
+      </Button>
       <span
         role="status"
         className={cn(
-          "type-small text-muted-foreground transition-opacity",
+          "text-xs text-muted-foreground transition-opacity",
           state === "copied"
             ? "opacity-100"
             : "opacity-0 group-hover/name:opacity-100 group-has-[:focus-visible]/name:opacity-100"

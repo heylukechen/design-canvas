@@ -1,9 +1,16 @@
 "use client"
 
 import * as React from "react"
-import { createPortal } from "react-dom"
 
-import { cn } from "@/lib/utils"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 import { tidySelection } from "./align"
 import {
@@ -62,9 +69,6 @@ type Item =
     }
   | "separator"
 
-/** Room the menu keeps from the window's edges, in px. */
-const MARGIN = 8
-
 export function ArrangeMenu() {
   const pos = React.useSyncExternalStore(
     arrangeMenu.subscribe,
@@ -88,29 +92,11 @@ export function ArrangeMenu() {
     window.addEventListener("pointerdown", away, { capture: true })
     window.addEventListener("keydown", key, { capture: true })
     window.addEventListener("wheel", arrangeMenu.close, { passive: true })
-    menu.current
-      ?.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])")
-      ?.focus()
     return () => {
       window.removeEventListener("pointerdown", away, { capture: true })
       window.removeEventListener("keydown", key, { capture: true })
       window.removeEventListener("wheel", arrangeMenu.close)
     }
-  }, [pos])
-
-  // Measured once it's drawn: below and right of the pointer where it fits,
-  // otherwise above or to the left of it (as a native menu flips), and always
-  // inside the window. Set before the first paint, so it never jumps.
-  React.useLayoutEffect(() => {
-    const el = menu.current
-    if (!pos || !el) return
-    const { width, height } = el.getBoundingClientRect()
-    const fit = (at: number, size: number, room: number) => {
-      const p = at + size + MARGIN > room ? at - size : at
-      return Math.max(MARGIN, Math.min(p, room - size - MARGIN))
-    }
-    el.style.left = `${fit(pos.x, width, window.innerWidth)}px`
-    el.style.top = `${fit(pos.y, height, window.innerHeight)}px`
   }, [pos])
 
   if (!pos) return null
@@ -226,50 +212,62 @@ export function ArrangeMenu() {
       danger: true,
     },
   ]
-  return createPortal(
-    <div
-      ref={menu}
-      role="menu"
-      aria-label="Arrange"
-      className="fixed z-[70] max-h-[calc(100vh-16px)] w-60 overflow-y-auto rounded-lg border border-border bg-card p-1 text-foreground shadow-lg"
-      style={{ left: pos.x, top: pos.y }}
-      onContextMenu={(e) => e.preventDefault()}
+  return (
+    <DropdownMenu
+      key={`${pos.x},${pos.y}`}
+      open
+      modal={false}
+      onOpenChange={(o) => !o && arrangeMenu.close()}
     >
-      {items.map((item, i) =>
-        item === "separator" ? (
-          <div key={i} role="separator" className="my-1 h-px bg-border" />
-        ) : (
-          <button
-            key={item.label}
-            type="button"
-            role="menuitem"
-            aria-disabled={!item.enabled}
-            onClick={() => {
-              if (!item.enabled) return
-              arrangeMenu.close()
-              item.run()
-            }}
-            className={cn(
-              "type-body-compact flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left outline-none focus-visible:bg-muted",
-              item.enabled
-                ? "hover:bg-muted"
-                : "cursor-default text-muted-foreground opacity-60",
-              item.danger && item.enabled && "text-destructive"
-            )}
-          >
-            {item.label}
-            <span className="type-small text-muted-foreground">
-              {item.keys}
-            </span>
-          </button>
-        )
-      )}
-      {s.reason && (
-        <p className="type-small border-t border-border px-2 pt-2 pb-1 text-muted-foreground">
-          {s.reason}
-        </p>
-      )}
-    </div>,
-    document.body
+      {/* Where the pointer was; the menu flips and stays in the window. */}
+      <DropdownMenuTrigger asChild>
+        <span
+          aria-hidden
+          className="pointer-events-none fixed size-0"
+          style={{ left: pos.x, top: pos.y }}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        ref={menu}
+        aria-label="Arrange"
+        side="right"
+        align="start"
+        // Off the pointer, so letting go of the button picks nothing.
+        sideOffset={2}
+        collisionPadding={8}
+        className="w-60"
+        onContextMenu={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        {items.map((item, i) =>
+          item === "separator" ? (
+            <DropdownMenuSeparator key={i} />
+          ) : (
+            <DropdownMenuItem
+              key={item.label}
+              disabled={!item.enabled}
+              variant={item.danger ? "destructive" : "default"}
+              onSelect={() => {
+                arrangeMenu.close()
+                item.run()
+              }}
+            >
+              {item.label}
+              {item.keys && (
+                <DropdownMenuShortcut>{item.keys}</DropdownMenuShortcut>
+              )}
+            </DropdownMenuItem>
+          )
+        )}
+        {s.reason && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="font-normal">
+              {s.reason}
+            </DropdownMenuLabel>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

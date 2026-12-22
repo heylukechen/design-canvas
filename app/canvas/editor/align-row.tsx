@@ -13,6 +13,7 @@ import {
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
 
 import {
   type Align,
@@ -87,7 +88,10 @@ export function AlignRow() {
           {a.icon}
         </Button>
       ))}
-      <span className="mx-1 h-4 w-px bg-border" aria-hidden />
+      <Separator
+        orientation="vertical"
+        className="mx-1 h-4 data-vertical:self-center"
+      />
       <Button
         variant="ghost"
         size="icon-sm"

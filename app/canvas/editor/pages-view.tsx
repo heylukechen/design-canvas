@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils"
 
 import { type Page, pages } from "../pages-store"
 import { notify } from "./notice"
+import { RenameInput } from "./panel-fields"
 
 export function PagesView() {
   React.useSyncExternalStore(pages.subscribe, pages.getVersion, () => 0)
@@ -50,7 +51,7 @@ export function PagesView() {
   return (
     <div className="flex shrink-0 flex-col gap-1 border-b border-border px-2 py-2">
       <div className="flex items-center justify-between pl-1.5">
-        <h3 className="type-overline text-muted-foreground">Pages</h3>
+        <h3 className="text-xs font-medium text-muted-foreground">Pages</h3>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -72,46 +73,39 @@ export function PagesView() {
             role="listitem"
             aria-current={p.id === current.id ? "page" : undefined}
             className={cn(
-              "group/page type-small flex h-8 shrink-0 items-center gap-1 rounded-md pr-1 pl-2 select-none",
+              "group/page text-xs flex h-8 shrink-0 items-center gap-1 rounded-md pr-1 pl-2 select-none",
               p.id === current.id
-                ? "bg-brand-tint text-brand-tint-ink"
-                : "cursor-default hover:bg-muted"
+                ? "bg-accent text-accent-foreground"
+                : "cursor-default hover:bg-accent/50"
             )}
             onDoubleClick={() => setRenaming(p.id)}
           >
             {renaming === p.id ? (
-              <input
-                autoFocus
-                defaultValue={p.name}
-                aria-label="Page name"
-                maxLength={60}
-                onFocus={(e) => e.currentTarget.select()}
-                onClick={(e) => e.stopPropagation()}
-                onDoubleClick={(e) => e.stopPropagation()}
-                onBlur={(e) => rename(p.id, e.currentTarget.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") rename(p.id, e.currentTarget.value)
-                  if (e.key === "Escape") setRenaming(null)
-                }}
-                className="type-small h-6 min-w-0 flex-1 rounded-sm bg-background px-1 text-foreground ring-1 ring-brand-from outline-none"
+              <RenameInput
+                value={p.name}
+                label="Page name"
+                onRename={(v) => rename(p.id, v)}
+                onCancel={() => setRenaming(null)}
+                className="min-w-0 flex-1"
               />
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 aria-current={p.id === current.id ? "page" : undefined}
                 onClick={() => pages.switchTo(p.id)}
-                className="h-8 min-w-0 flex-1 cursor-default truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                className="min-w-0 flex-1 justify-start px-0 font-normal hover:bg-transparent dark:hover:bg-transparent"
               >
-                {p.name}
-              </button>
+                <span className="truncate">{p.name}</span>
+              </Button>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon-xs"
                   aria-label={`${p.name} options`}
-                  className="size-6 opacity-0 group-hover/page:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                  className="opacity-0 group-hover/page:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
                   onClick={(e) => e.stopPropagation()}
                   onDoubleClick={(e) => e.stopPropagation()}
                 >

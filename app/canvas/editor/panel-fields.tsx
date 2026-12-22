@@ -4,8 +4,19 @@
 // picker with its swatches and custom value, and the number fields. Shared by
 // the panel's sections (properties-panel, position-size, image-section).
 
+import { Pipette, Search } from "lucide-react"
 import * as React from "react"
 
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@/components/ui/input-group"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -28,7 +39,7 @@ export function Section({
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="type-overline text-muted-foreground">{title}</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       {children}
     </section>
   )
@@ -43,7 +54,7 @@ export function Row({
 }) {
   return (
     <div className="grid grid-cols-[72px_1fr] items-center gap-2">
-      <span className="type-small text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       {children}
     </div>
   )
@@ -58,12 +69,15 @@ export function TokenSelect({
   custom,
   groups,
   kind,
+  action,
   onChange,
 }: {
   label: string
   value: string
   custom: string
   groups: Group[]
+  /** A small button at the end of the row ("Each side"). */
+  action?: React.ReactNode
   /** Offer a value of the designer's own beside the tokens. */
   kind?: CustomKind
   onChange: (id: string) => void
@@ -82,13 +96,38 @@ export function TokenSelect({
     <>
       <Row label={label}>
         <div className="flex min-w-0 items-center gap-1.5">
-          {/* Sizes lead with the number, as in Figma; tokens sit beside. */}
-          {kind === "length" && customField}
+          {/* A length is one field, as in Figma: the number, then its token
+              (nothing when it has none), which opens the rest. */}
           <Select value={value || CUSTOM} onValueChange={onChange}>
-            <SelectTrigger size="sm" className="w-full min-w-0 flex-1">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-80">
+            {kind === "length" ? (
+              <InputGroup className="min-w-0 flex-1">
+                {customField}
+                <InputGroupAddon align="inline-end" className="pr-1">
+                  <SelectTrigger
+                    size="sm"
+                    aria-label={`${label} token`}
+                    title={value ? `Token: ${value}` : "Pick a token"}
+                    className="gap-1 border-0 px-1 text-xs data-[size=sm]:h-6 dark:bg-transparent"
+                  >
+                    <span className="max-w-20 truncate">{value}</span>
+                  </SelectTrigger>
+                </InputGroupAddon>
+              </InputGroup>
+            ) : (
+              <SelectTrigger
+                aria-label={label}
+                className="w-full min-w-0 flex-1"
+              >
+                <SelectValue />
+              </SelectTrigger>
+            )}
+            {/* The default lines up with a SelectValue, which a length's
+                trigger doesn't have. */}
+            <SelectContent
+              className="max-h-80"
+              position={kind === "length" ? "popper" : "item-aligned"}
+              align={kind === "length" ? "end" : "center"}
+            >
               {!value && (
                 <SelectItem value={CUSTOM} disabled className="hidden">
                   <OptionText
@@ -117,6 +156,7 @@ export function TokenSelect({
           </Select>
           {/* Size and weight take a row of their own; the rest sit beside. */}
           {kind === "color" && customField}
+          {action}
         </div>
       </Row>
       {kind === "type" && <Row label="Size">{customField}</Row>}
@@ -200,23 +240,22 @@ export function CustomInput({
 
   if (kind === "color") {
     return (
-      <label
-        title={`Custom ${label.toLowerCase()}: any colour`}
-        className="relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border hover:bg-muted"
-      >
-        <span
-          aria-hidden
-          className="size-4 rounded-sm border border-border bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]"
-        />
-        <input
-          ref={color}
-          type="color"
-          aria-label={`Custom ${label.toLowerCase()}`}
-          defaultValue={toHex(current)}
-          key={current}
-          className="absolute inset-0 cursor-pointer opacity-0"
-        />
-      </label>
+      <Button asChild variant="outline" size="icon">
+        <label
+          title={`Custom ${label.toLowerCase()}: any colour`}
+          className="relative"
+        >
+          <Pipette aria-hidden />
+          <input
+            ref={color}
+            type="color"
+            aria-label={`Custom ${label.toLowerCase()}`}
+            defaultValue={toHex(current)}
+            key={current}
+            className="absolute inset-0 size-full opacity-0"
+          />
+        </label>
+      </Button>
     )
   }
   if (kind === "length") {
@@ -226,6 +265,7 @@ export function CustomInput({
         // Rounded-full reads back as the browser's clamp (~1.7e7px).
         initial={String(Math.min(9999, Math.round(parseFloat(current) || 0)))}
         suffix="px"
+        bare
         onCommit={(v) => validCustom("length", v) && onCommit(v)}
       />
     )
@@ -264,6 +304,7 @@ export function NumberField({
   step = 1,
   signed,
   wide,
+  bare,
   onCommit,
 }: {
   label: string
@@ -276,6 +317,8 @@ export function NumberField({
   signed?: boolean
   /** Fills its row instead of sitting beside a dropdown. */
   wide?: boolean
+  /** Part of a larger InputGroup, which draws the border. */
+  bare?: boolean
   onCommit: (value: string) => void
 }) {
   const [draft, setDraft] = React.useState(initial)
@@ -288,20 +331,14 @@ export function NumberField({
   const commit = () => {
     if (draft !== initial && draft.trim()) onCommit(draft.trim())
   }
-  return (
-    <label
-      title={label}
-      className={cn(
-        "flex h-8 shrink-0 items-center gap-1 rounded-md border border-border px-1.5 focus-within:ring-2 focus-within:ring-ring/50",
-        wide ? "min-w-0 flex-1" : "w-16"
-      )}
-    >
+  const field = (
+    <>
       {prefix && (
-        <span className="type-label-2xs w-3 text-muted-foreground">
-          {prefix}
-        </span>
+        <InputGroupAddon>
+          <InputGroupText className="text-xs">{prefix}</InputGroupText>
+        </InputGroupAddon>
       )}
-      <input
+      <InputGroupInput
         type="number"
         inputMode="decimal"
         aria-label={label}
@@ -314,12 +351,23 @@ export function NumberField({
           if (e.key === "Enter") commit()
           if (e.key === "Escape") setDraft(initial)
         }}
-        className="type-small w-full min-w-0 [appearance:textfield] bg-transparent outline-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
       {suffix && (
-        <span className="type-small text-muted-foreground">{suffix}</span>
+        <InputGroupAddon align="inline-end">
+          <InputGroupText className="text-xs">{suffix}</InputGroupText>
+        </InputGroupAddon>
       )}
-    </label>
+    </>
+  )
+  if (bare) return field
+  return (
+    <InputGroup
+      title={label}
+      className={wide ? "min-w-0 flex-1" : "w-20 shrink-0"}
+    >
+      {field}
+    </InputGroup>
   )
 }
 
@@ -340,12 +388,14 @@ export function SizeInput({
     if (draft !== null && Number.isFinite(v) && v >= 8 && v <= 4000) onCommit(v)
   }
   return (
-    <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-border px-2 py-1 focus-within:ring-2 focus-within:ring-ring/50">
-      <span className="type-small text-muted-foreground">{label}</span>
-      <input
+    <InputGroup className="min-w-0 flex-1">
+      <InputGroupAddon>
+        <InputGroupText className="text-xs">{label}</InputGroupText>
+      </InputGroupAddon>
+      <InputGroupInput
         inputMode="numeric"
         aria-label={label === "W" ? "Width" : "Height"}
-        className="type-body-compact min-w-0 flex-1 bg-transparent tabular-nums outline-none"
+        className="tabular-nums"
         value={draft ?? String(Math.round(value))}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -357,6 +407,82 @@ export function SizeInput({
           }
         }}
       />
-    </label>
+    </InputGroup>
+  )
+}
+
+/** A checkbox with its words beside it. */
+export function CheckField({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <Label className="font-normal">
+      <Checkbox
+        checked={checked}
+        onCheckedChange={(v) => onChange(v === true)}
+      />
+      {label}
+    </Label>
+  )
+}
+
+/** The search box at the top of a list. */
+export function SearchField({
+  className,
+  ...props
+}: React.ComponentProps<"input">) {
+  return (
+    <InputGroup className={cn("w-auto shrink-0", className)}>
+      <InputGroupAddon>
+        <Search aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        type="search"
+        className="[&::-webkit-search-cancel-button]:appearance-none"
+        {...props}
+      />
+    </InputGroup>
+  )
+}
+
+/** A name typed over in place: Enter or leaving keeps it, Esc doesn't. */
+export function RenameInput({
+  value,
+  label,
+  className,
+  style,
+  onRename,
+  onCancel,
+}: {
+  value: string
+  label: string
+  className?: string
+  style?: React.CSSProperties
+  onRename: (name: string) => void
+  onCancel: () => void
+}) {
+  return (
+    <Input
+      autoFocus
+      defaultValue={value}
+      aria-label={label}
+      maxLength={60}
+      onFocus={(e) => e.currentTarget.select()}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onBlur={(e) => onRename(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onRename(e.currentTarget.value)
+        if (e.key === "Escape") onCancel()
+      }}
+      className={cn("h-6 bg-background px-1 dark:bg-background", className)}
+      style={style}
+    />
   )
 }

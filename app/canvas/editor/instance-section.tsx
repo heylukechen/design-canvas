@@ -6,16 +6,14 @@
 
 import * as React from "react"
 
-import { Checkbox } from "@/components/ui/checkbox"
-
 import { LIBRARY, type PropDef } from "../library"
 import { editor, srcOf } from "./editor-store"
 import { callOf, codeValue, type PropValue, shownProps } from "./instances"
-import { Section, TokenSelect } from "./panel-fields"
+import { CheckField, Section, TokenSelect } from "./panel-fields"
 import { PropText } from "./placed-extras"
 
 const Note = ({ children }: { children: React.ReactNode }) => (
-  <span className="type-small text-muted-foreground">{children}</span>
+  <span className="text-xs text-muted-foreground">{children}</span>
 )
 
 export function InstanceSection({ el }: { el: HTMLElement }) {
@@ -38,10 +36,10 @@ export function InstanceSection({ el }: { el: HTMLElement }) {
             key={prop}
             className="grid grid-cols-[72px_1fr] items-center gap-2"
           >
-            <span className="type-small truncate text-muted-foreground">
+            <span className="text-xs truncate text-muted-foreground">
               {prop}
             </span>
-            <span className="type-small truncate" title={value}>
+            <span className="text-xs truncate" title={value}>
               {value}
             </span>
           </div>
@@ -95,16 +93,12 @@ export function InstanceSection({ el }: { el: HTMLElement }) {
           )
         if (def.type === "boolean")
           return (
-            <label
+            <CheckField
               key={def.name}
-              className="type-small flex items-center gap-2"
-            >
-              <Checkbox
-                checked={value === true}
-                onCheckedChange={(v) => set(def, v === true)}
-              />
-              {def.label}
-            </label>
+              label={def.label}
+              checked={value === true}
+              onChange={(on) => set(def, on)}
+            />
           )
         return (
           <PropText

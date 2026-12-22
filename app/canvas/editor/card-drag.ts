@@ -63,7 +63,7 @@ export function startCardDrag(
     chip = document.createElement("div")
     chip.setAttribute("role", "status")
     chip.className =
-      "type-small pointer-events-none fixed z-[60] max-w-xs rounded-lg bg-foreground px-3 py-2 text-background shadow-lg"
+      "text-xs pointer-events-none fixed z-[60] max-w-xs rounded-lg bg-foreground px-3 py-2 text-background shadow-lg"
     chip.textContent = HINT
     body.appendChild(chip)
     handle =

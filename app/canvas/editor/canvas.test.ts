@@ -16,6 +16,7 @@ import { parseFigmaUrl } from "./imports-store"
 import { isId, isNum, readItem, readNest } from "./nest"
 import { PlacedStore } from "./placed-store"
 import { shapes } from "./shapes-store"
+import { splitTip } from "./tooltips"
 
 beforeEach(() => window.localStorage.clear())
 
@@ -649,5 +650,16 @@ describe("several lines and lists in a canvas text", () => {
     vi.resetModules()
     const { texts } = await import("./texts-store")
     expect(texts.list.map((t) => t.list)).toEqual(["number", undefined])
+  })
+})
+
+describe("tooltips", () => {
+  it("sets a title's shortcut apart from its words", () => {
+    expect(splitTip("Undo (⌘Z)")).toEqual({ text: "Undo", keys: "⌘Z" })
+    expect(splitTip("Hand (H)")).toEqual({ text: "Hand", keys: "H" })
+    expect(splitTip("Width (empty for auto)")).toEqual({
+      text: "Width (empty for auto)",
+      keys: "",
+    })
   })
 })

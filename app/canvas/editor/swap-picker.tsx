@@ -4,7 +4,7 @@
 // the Assets tab shows it — each entry drawn live — but with the props this
 // component has carried over, so you see what you'd get. Pick one to swap.
 
-import { ArrowLeftRight, Search } from "lucide-react"
+import { ArrowLeftRight } from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
@@ -13,10 +13,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 import { LIBRARY, libraryEntry, swapProps, withDefaults } from "../library"
 import { swapComponent } from "./canvas-components"
+import { SearchField } from "./panel-fields"
 
 const GROUPS = ["Atoms", "Molecules", "Organisms"] as const
 
@@ -66,21 +68,14 @@ export function SwapPicker({
         align="start"
         className="flex max-h-[min(30rem,70vh)] w-80 flex-col gap-0 p-0"
       >
-        <label className="m-2 flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2 focus-within:ring-2 focus-within:ring-ring/50">
-          <Search
-            className="size-3.5 shrink-0 text-muted-foreground"
-            aria-hidden
-          />
-          <input
-            autoFocus
-            type="search"
-            value={query}
-            placeholder="Search components"
-            aria-label="Search components to swap to"
-            onChange={(e) => setQuery(e.target.value)}
-            className="type-small min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
-          />
-        </label>
+        <SearchField
+          autoFocus
+          className="m-2"
+          value={query}
+          placeholder="Search components"
+          aria-label="Search components to swap to"
+          onChange={(e) => setQuery(e.target.value)}
+        />
         <div className="flex flex-1 flex-col gap-3 overflow-auto px-2 pb-2">
           {GROUPS.map((group) => {
             const entries = LIBRARY.filter(
@@ -90,14 +85,15 @@ export function SwapPicker({
             if (!entries.length) return null
             return (
               <section key={group} className="flex flex-col gap-1.5">
-                <h3 className="type-overline pl-1 text-muted-foreground">
+                <h3 className="text-xs font-medium pl-1 text-muted-foreground">
                   {group}
                 </h3>
                 {entries.map((e) => {
                   const here = e.id === kind
                   return (
                     // A div, not a button: the preview can be a button itself.
-                    <div
+                    <Card
+                      size="sm"
                       key={e.id}
                       role="button"
                       tabIndex={0}
@@ -111,8 +107,8 @@ export function SwapPicker({
                         }
                       }}
                       className={cn(
-                        "flex cursor-default flex-col gap-1 rounded-md border border-border p-2 outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50",
-                        here && "border-brand-solid bg-muted"
+                        "shrink-0 cursor-default gap-1 px-3 outline-none select-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+                        here && "bg-muted ring-foreground"
                       )}
                     >
                       <span
@@ -126,13 +122,13 @@ export function SwapPicker({
                           )}
                         </span>
                       </span>
-                      <span className="type-label-sm flex justify-between">
+                      <span className="text-sm font-medium flex justify-between">
                         {e.name}
                         {here && (
                           <span className="text-muted-foreground">Current</span>
                         )}
                       </span>
-                    </div>
+                    </Card>
                   )
                 })}
               </section>

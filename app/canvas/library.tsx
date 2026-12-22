@@ -55,6 +55,12 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
+import {
+  APP_COMPONENTS,
+  type AppComponent,
+  type AppProp,
+} from "./app-components"
+
 export type PropValue = string | boolean
 export type Props = Record<string, PropValue>
 
@@ -69,12 +75,16 @@ export type PropDef =
   | { name: string; label: string; type: "text"; default: string }
   | { name: string; label: string; type: "boolean"; default: boolean }
 
+/** The Assets tab's headings, in order. */
+export const GROUPS = ["Your app", "Atoms", "Molecules", "Organisms"] as const
+type Group = (typeof GROUPS)[number]
+
 export type LibraryEntry = {
   /** Stable: components saved on the canvas name it. */
   id: string
   /** What Layers and the Assets tab call it (capitalised: an instance). */
   name: string
-  group: "Atoms" | "Molecules" | "Organisms"
+  group: Group
   importFrom: string
   props: PropDef[]
   render: (p: Props) => React.ReactNode
@@ -162,7 +172,7 @@ const BADGE_VARIANTS = [
   "link",
 ]
 
-export const LIBRARY: LibraryEntry[] = [
+const STOCK: LibraryEntry[] = [
   // ——— Atoms
   {
     id: "button",
@@ -695,6 +705,106 @@ export const LIBRARY: LibraryEntry[] = [
     },
   },
 ]
+
+const words = (name: string) => {
+  const w = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase()
+  return w.charAt(0).toUpperCase() + w.slice(1)
+}
+
+/** One of the app's props as a field. An icon-only size has no room for a label. */
+function fieldOf(p: AppProp, name: string): PropDef {
+  if (p.type === "boolean") return flag(p.name, words(p.name), p.default)
+  if (p.type === "text")
+    return text(p.name, words(p.name), p.required ? words(name) : "")
+  const options = p.options.filter((o) => o === p.default || !/^icon/.test(o))
+  return pick(p.name, words(p.name), options, p.default)
+}
+
+/** An entry for a component of the app's own, from what its source declares. */
+export function appEntry(
+  c: AppComponent,
+  as: Pick<LibraryEntry, "id" | "group"> = {
+    id: `app-${words(c.name).toLowerCase().replace(/ /g, "-")}`.slice(0, 40),
+    group: "Your app",
+  }
+): LibraryEntry {
+  const own = c.props.map((p) => fieldOf(p, c.name))
+  if (c.disabled) own.push(flag("disabled", "Disabled"))
+  // Its children, under a name none of its props has.
+  const label = own.some((d) => d.name === "label") ? "children" : "label"
+  const props = c.children ? [text(label, "Label", words(c.name)), ...own] : own
+  const required = new Set(
+    c.props.flatMap((p) => (p.type === "text" && p.required ? [p.name] : []))
+  )
+  const Component = c.component
+  return {
+    ...as,
+    name: c.name,
+    importFrom: c.importFrom,
+    props,
+    render: (p) => (
+      <Component
+        {...Object.fromEntries(
+          own.flatMap((d) => (p[d.name] === "" ? [] : [[d.name, p[d.name]]]))
+        )}
+      >
+        {c.children ? String(p[label]) : undefined}
+      </Component>
+    ),
+    jsx(p) {
+      const must = own
+        .filter((d) => required.has(d.name) && valueOf(d, p) === d.default)
+        .map((d) => ` ${d.name}="${valueOf(d, p)}"`)
+        .join("")
+      const open = `<${c.name}${must}${attrs(this, p, [label])}`
+      return c.children ? `${open}>${p[label]}</${c.name}>` : `${open} />`
+    },
+    instance: { of: Component, props: own.map((d) => d.name) },
+  }
+}
+
+/**
+ * The library as this app has it. A stock entry drawn with the app's own
+ * component (read-components.cjs points its import there) offers the
+ * variants that component has; the app's other components, the ones that can
+ * be drawn on their own, come as entries of their own.
+ */
+export function withApp(
+  stock: LibraryEntry[],
+  app: AppComponent[]
+): LibraryEntry[] {
+  const adapted = stock.map((entry): LibraryEntry => {
+    const own = app.find((c) => entry.instance?.of === c.component)
+    if (!own) return entry
+    const at = { importFrom: own.importFrom }
+    // Just a label and props (Button, Badge): everything it declares.
+    if (own.alone && own.drawable && entry.props[0]?.name === "label")
+      return appEntry(own, { id: entry.id, group: entry.group })
+    return {
+      ...entry,
+      ...at,
+      props: entry.props.flatMap((d) => {
+        if (d.type !== "enum" || !entry.instance!.props.includes(d.name))
+          return [d]
+        const p = own.props.find((x) => x.name === d.name)
+        return p?.type === "enum"
+          ? [{ ...fieldOf(p, own.name), label: d.label }]
+          : [d]
+      }),
+    }
+  })
+  const drawn = new Set(
+    stock.map((e) => e.name.toLowerCase().replace(/ /g, ""))
+  )
+  const seen = new Set(adapted.map((e) => e.id))
+  const rest = app
+    .filter((c) => c.alone && c.drawable && !drawn.has(c.name.toLowerCase()))
+    .map((c) => appEntry(c))
+    .filter((e) => !seen.has(e.id) && seen.add(e.id))
+  return [...rest, ...adapted]
+}
+
+export const LIBRARY: LibraryEntry[] = withApp(STOCK, APP_COMPONENTS)
 
 export const libraryEntry = (id: string) => LIBRARY.find((e) => e.id === id)
 

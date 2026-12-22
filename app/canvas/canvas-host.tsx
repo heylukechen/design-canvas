@@ -14,7 +14,8 @@ import {
 import { CanvasControls } from "./canvas-controls"
 import { CanvasItemView, MOVE_HINT_ID, type Controller } from "./canvas-item"
 import { canScroll, isInteractive } from "./gestures"
-import { CANVAS_ITEMS } from "./registry"
+import { CARDS } from "./cards"
+import { placeCards, type Placed, type Unplaced } from "./place-cards"
 import { useCanvasItems } from "./use-canvas-items"
 import {
   clampCoord,
@@ -25,7 +26,7 @@ import {
   type Point,
 } from "./layout-store"
 
-// Camera, gestures and placement. Content lives in ./registry.tsx; this file
+// Camera, gestures and placement. Content lives in ./cards.tsx; this file
 // should not need to change to add or remove a preview.
 
 const DEFAULT_CAMERA: Camera = { x: 80, y: 96, z: 1 }
@@ -33,6 +34,8 @@ const FIT_PADDING = 64
 const ZOOM_STEP = 1.2
 const PAN_STEP = 60
 const DRAG_THRESHOLD = 3
+/** How long new cards' sizes must hold still before their places are kept. */
+const SETTLE = 600
 
 type Gesture =
   | { kind: "none" }
@@ -80,6 +83,11 @@ export function CanvasHost() {
   )
   const resizeObserver = React.useRef<ResizeObserver | null>(null)
   const hadSavedCamera = React.useRef(false)
+  const unsettled = React.useRef(new Set<string>())
+  const settleTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  )
+  const firstFit = React.useRef<Camera | null>(null)
 
   // Everything below reads refs only, so one instance lives for the page.
   const api = React.useMemo(() => {
@@ -98,7 +106,14 @@ export function CanvasHost() {
     const save = () => {
       clearTimeout(saveTimer.current)
       saveTimer.current = undefined
-      saveLayout({ camera: camera.current, positions: positions.current })
+      saveLayout({
+        camera: camera.current,
+        positions: Object.fromEntries(
+          Object.entries(positions.current).filter(
+            ([id]) => !unsettled.current.has(id)
+          )
+        ),
+      })
     }
     const queueSave = () => {
       clearTimeout(saveTimer.current)
@@ -134,6 +149,39 @@ export function CanvasHost() {
       const el = elements.current.get(id)
       const p = positions.current[id]
       if (el && p) el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`
+    }
+    // Cards that have never had a position. A card's content can arrive after
+    // its frame, so they're laid out again as they grow, and keep their
+    // places once they've stopped (or as soon as one is moved).
+    const placeNew = () => {
+      const placed: Placed[] = []
+      const fresh: Unplaced[] = []
+      for (const { id, group, width } of CARDS) {
+        const el = elements.current.get(id)
+        if (!el) continue
+        // The card's own width: its name's row can be wider.
+        const size = { w: width, h: el.offsetHeight }
+        const p = positions.current[id]
+        if (p && !unsettled.current.has(id))
+          placed.push({ ...p, ...size, group })
+        else fresh.push({ id, group, ...size })
+      }
+      if (!fresh.length) return
+      Object.assign(positions.current, placeCards(placed, fresh))
+      for (const { id } of fresh) {
+        unsettled.current.add(id)
+        placeItem(id)
+      }
+      clearTimeout(settleTimer.current)
+      settleTimer.current = setTimeout(settle, SETTLE)
+    }
+    const settle = () => {
+      clearTimeout(settleTimer.current)
+      if (!unsettled.current.size) return
+      unsettled.current.clear()
+      // The first view was fitted before they were in place.
+      if (camera.current === firstFit.current) fitAll()
+      queueSave()
     }
     const setItemPosition = (id: string, p: Point) => {
       positions.current[id] = { x: clampCoord(p.x), y: clampCoord(p.y) }
@@ -249,6 +297,7 @@ export function CanvasHost() {
         )
           return
         if (touches.current.size > 1) return
+        settle()
         const p = positions.current[id]
         if (!p) return
         e.preventDefault()
@@ -265,6 +314,7 @@ export function CanvasHost() {
         }
       },
       moveItemBy(id, dx, dy) {
+        settle()
         const p = positions.current[id]
         if (!p) return
         if (keyMove.current && keyMove.current.id !== id) endKeyMove()
@@ -290,6 +340,7 @@ export function CanvasHost() {
       zoomCentre,
       panBy,
       placeItem,
+      placeNew,
       fitAll,
       fitRect,
       zoomTo,
@@ -318,6 +369,7 @@ export function CanvasHost() {
         const id = el.dataset.canvasItem
         if (id) sizes.current.set(id, { w: el.offsetWidth, h: el.offsetHeight })
       }
+      if (unsettled.current.size) api.placeNew()
     })
     resizeObserver.current = ro
     for (const el of elements.current.values()) ro.observe(el)
@@ -325,7 +377,7 @@ export function CanvasHost() {
       ro.disconnect()
       resizeObserver.current = null
     }
-  }, [])
+  }, [api])
 
   // Saved layout, then gestures, keyboard and document styles.
   React.useEffect(() => {
@@ -333,15 +385,17 @@ export function CanvasHost() {
     const world = worldRef.current
     if (!viewport || !world) return
 
-    const saved = loadLayout(new Set(CANVAS_ITEMS.map((i) => i.id)))
-    for (const item of CANVAS_ITEMS)
-      positions.current[item.id] = saved.positions[item.id] ?? {
-        x: item.x,
-        y: item.y,
-      }
+    const saved = loadLayout(new Set(CARDS.map((i) => i.id)))
+    for (const { id, x, y } of CARDS) {
+      const p =
+        saved.positions[id] ??
+        (x !== undefined && y !== undefined ? { x, y } : null)
+      if (p) positions.current[id] = p
+    }
     hadSavedCamera.current = saved.camera !== null
     camera.current = saved.camera ?? DEFAULT_CAMERA
-    for (const item of CANVAS_ITEMS) api.placeItem(item.id)
+    for (const item of CARDS) api.placeItem(item.id)
+    api.placeNew()
     api.apply()
 
     let cancelled = false
@@ -350,7 +404,11 @@ export function CanvasHost() {
       // Fit after fonts and layout settle so the bounds are real.
       const fit = () => {
         fitFrame = requestAnimationFrame(() => {
-          fitFrame = requestAnimationFrame(() => !cancelled && api.fitAll())
+          fitFrame = requestAnimationFrame(() => {
+            if (cancelled) return
+            api.fitAll()
+            firstFit.current = camera.current
+          })
         })
       }
       if (document.fonts?.ready) document.fonts.ready.then(fit, fit)
@@ -632,6 +690,7 @@ export function CanvasHost() {
       cancelAnimationFrame(frame.current)
       frame.current = 0
       clearTimeout(suppressTimer)
+      clearTimeout(settleTimer.current)
       window.removeEventListener("click", swallowClick, { capture: true })
       window.removeEventListener("auxclick", swallowClick, { capture: true })
       window.removeEventListener("pointerdown", onWindowPointerDown, {
@@ -658,6 +717,9 @@ export function CanvasHost() {
       body.style.overscrollBehaviorX = prevBody
     }
   }, [api])
+
+  // Cards shown later (View → Code cards on this page) may have no place yet.
+  React.useEffect(() => api.placeNew(), [api, items])
 
   return (
     <div

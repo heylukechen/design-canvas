@@ -24,6 +24,8 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Separator } from "@/components/ui/separator"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 import { selectionRect } from "./camera"
 
@@ -84,20 +86,21 @@ export function CanvasControls({
         onOpenChange={(open) => open && setHasSelection(!!selectionRect())}
       >
         <DropdownMenuTrigger asChild>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             aria-label="Zoom options"
             title="Zoom options"
-            className="h-7 rounded-md px-1 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="px-1"
           >
             <span
               ref={zoomLabelRef}
               aria-live="off"
-              className="type-label-sm block w-11 text-center text-muted-foreground tabular-nums"
+              className="text-sm font-medium block w-11 text-center text-muted-foreground tabular-nums"
             >
               100%
             </span>
-          </button>
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" className="min-w-52">
           <DropdownMenuItem onSelect={onZoomIn}>
@@ -157,30 +160,27 @@ export function CanvasControls({
       </Button>
       {/* With the editor on, the theme is in its View menu instead, so this
           bar stays short beside the tool bar. */}
-      <span
-        className="mx-1 h-5 w-px bg-border [html[data-canvas-editor]_&]:hidden"
-        aria-hidden
+      <Separator
+        orientation="vertical"
+        className="mx-1 h-5 data-vertical:self-center [html[data-canvas-editor]_&]:hidden"
       />
-      <div
-        role="group"
+      <ToggleGroup
+        type="single"
+        size="sm"
         aria-label="Theme"
-        className="flex gap-0.5 [html[data-canvas-editor]_&]:hidden"
+        value={isClient ? (theme ?? "") : ""}
+        onValueChange={(t) => t && setTheme(t)}
+        className="gap-0.5 [html[data-canvas-editor]_&]:hidden"
       >
-        {(["light", "dark", "system"] as const).map((t) => (
-          <Button
-            key={t}
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`${t.charAt(0).toUpperCase()}${t.slice(1)} theme`}
-            title={`${t.charAt(0).toUpperCase()}${t.slice(1)} theme`}
-            aria-pressed={isClient && theme === t}
-            onClick={() => setTheme(t)}
-            className="aria-pressed:bg-muted aria-pressed:text-foreground"
-          >
-            {t === "light" ? <Sun /> : t === "dark" ? <Moon /> : <Monitor />}
-          </Button>
-        ))}
-      </div>
+        {(["light", "dark", "system"] as const).map((t) => {
+          const name = `${t.charAt(0).toUpperCase()}${t.slice(1)} theme`
+          return (
+            <ToggleGroupItem key={t} value={t} aria-label={name} title={name}>
+              {t === "light" ? <Sun /> : t === "dark" ? <Moon /> : <Monitor />}
+            </ToggleGroupItem>
+          )
+        })}
+      </ToggleGroup>
     </div>
   )
 }

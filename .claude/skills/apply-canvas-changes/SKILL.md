@@ -34,7 +34,7 @@ It lists each file's lines bottom-up. Apply them in that order, so one edit does
 
 ## 3. Apply each section
 
-First read `app/canvas/tokens.json` and the app's Tailwind theme, so you write the classes this project uses. A token with a `class` in `tokens.json` uses that class: radius "pill" is `rounded-md`, not `rounded-pill`. Spacing steps follow Tailwind's scale: "6 · 24px" is `6`, as in `px-6`.
+First read `app/canvas/tokens.json` and the app's Tailwind theme, so you write the classes this project uses. A token with a `class` in `tokens.json` uses that class: radius "pill" is `rounded-md`, not `rounded-pill`. A token that isn't in `tokens.json` comes from the app's own `@theme` and goes by its Tailwind name: fill "ocean-500" is `bg-ocean-500`, radius "panel" is `rounded-panel`. Spacing steps follow Tailwind's scale: "6 · 24px" is `6`, as in `px-6`.
 
 **Style edits** (rows with a CSS column). The To column names a token; the CSS column shows what the canvas set. Put that token's class on the element (`px-6`, `gap-4`, `bg-card`, `rounded-md`), and remove the class that produced the From value. Padding X 4 → 6 on an element with `p-4` becomes `px-6 py-4`. A "custom · 18px" value has no token: use the nearest token and say so. Never write the CSS as an inline style.
 
@@ -46,7 +46,7 @@ First read `app/canvas/tokens.json` and the app's Tailwind theme, so you write t
 
 **Text edits** (From and To in quotes). Change the words where they come from: the literal on the line, or the mock data, prop or constant it renders. "(element 2 of 5)" says which item of a list it was.
 
-**New text elements, shapes, images and components.** Build each as real JSX in the component the named card renders (its entry in `app/canvas/registry.tsx` shows which), placed as the section describes, with the project's classes:
+**New text elements, shapes, images and components.** Build each as real JSX in the component the named card renders (its `*.canvas.tsx` file, or its entry in `app/canvas/registry.tsx`, shows which), placed as the section describes, with the project's classes:
 
 - A frame is a container. Auto layout becomes flex with the gap and padding given.
 - Images were saved in `canvas-changes/assets/`. Copy the ones used to where the app keeps images (usually `public/`).

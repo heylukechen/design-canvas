@@ -75,7 +75,7 @@ export function PositionSize({ el }: { el: HTMLElement }) {
             />
           }
           b={
-            <span className="type-small text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {comp.w ? "Fixed width" : "Auto width"}
             </span>
           }
@@ -201,7 +201,7 @@ export function PositionSize({ el }: { el: HTMLElement }) {
             />
           }
           b={
-            <span className="type-small text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {text.w ? "Fixed width" : "Auto width"}
             </span>
           }

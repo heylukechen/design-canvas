@@ -9,7 +9,16 @@
 
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
+import {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from "@/components/ui/command"
 
 import { canvasView } from "../camera"
 import { CANVAS_KEYS } from "../storage-keys"
@@ -592,8 +601,6 @@ export function QuickActions() {
 
 function Palette() {
   const [query, setQuery] = React.useState("")
-  const [active, setActive] = React.useState(0)
-  const list = React.useRef<HTMLDivElement>(null)
   // What applies is read once, as it opens: the selection can't change under it.
   const [commands] = React.useState(buildCommands)
   const [recent] = React.useState(readRecent)
@@ -639,16 +646,8 @@ function Palette() {
     ...extra,
     ...base.filter((c) => !extra.some((x) => x.label === c.label)),
   ].slice(0, 120)
-  const at = Math.min(active, Math.max(0, shown.length - 1))
 
-  React.useEffect(() => {
-    list.current
-      ?.querySelector<HTMLElement>("[aria-selected=true]")
-      ?.scrollIntoView({ block: "nearest" })
-  }, [at, query])
-
-  const run = (c: QuickCommand | undefined) => {
-    if (!c) return
+  const run = (c: QuickCommand) => {
     quickActions.close()
     remember(c.id)
     // After the palette is gone, so the command sees the page as it was.
@@ -656,84 +655,47 @@ function Palette() {
   }
 
   return (
-    <div
-      data-edit-ui
-      className="fixed inset-0 z-[90]"
-      onPointerDown={quickActions.close}
+    <CommandDialog
+      open
+      onOpenChange={(o) => !o && quickActions.close()}
+      title="Quick actions"
+      description="Search tools, components and actions"
+      className="sm:max-w-xl"
     >
-      <div
-        role="dialog"
-        aria-label="Quick actions"
-        onPointerDown={(e) => e.stopPropagation()}
-        className="mx-auto mt-[14vh] flex max-h-[min(30rem,70vh)] w-[min(36rem,92vw)] flex-col overflow-hidden rounded-xl border border-border bg-background shadow-xl"
+      {/* Ranked here (command-rank.ts), so cmdk's own filter is off. */}
+      <Command
+        shouldFilter={false}
+        loop
+        onKeyDown={(e) => {
+          if (
+            (e.metaKey || e.ctrlKey) &&
+            (e.code === "KeyK" || e.code === "Slash")
+          ) {
+            e.preventDefault()
+            quickActions.close()
+          }
+        }}
       >
-        <input
-          autoFocus
-          role="combobox"
-          aria-expanded
-          aria-controls="quick-actions-list"
-          aria-activedescendant={shown[at] ? `qa-${shown[at].id}` : undefined}
+        <CommandInput
           aria-label="Search actions"
           placeholder="Search tools, components and actions"
           value={query}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setActive(0)
-          }}
-          onKeyDown={(e) => {
-            const mod = e.metaKey || e.ctrlKey
-            if (
-              e.key === "Escape" ||
-              (mod && (e.code === "KeyK" || e.code === "Slash"))
-            ) {
-              e.preventDefault()
-              quickActions.close()
-            } else if (e.key === "ArrowDown") {
-              e.preventDefault()
-              setActive((at + 1) % Math.max(1, shown.length))
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault()
-              setActive((at - 1 + shown.length) % Math.max(1, shown.length))
-            } else if (e.key === "Enter") {
-              e.preventDefault()
-              run(shown[at])
-            }
-          }}
-          className="type-body h-12 shrink-0 border-b border-border bg-transparent px-4 outline-none placeholder:text-muted-foreground"
+          onValueChange={setQuery}
         />
-        <div
-          ref={list}
-          id="quick-actions-list"
-          role="listbox"
-          aria-label="Actions"
-          className="flex-1 overflow-auto p-1.5"
-        >
-          {shown.length === 0 && (
-            <p className="type-small px-3 py-6 text-center text-muted-foreground">
-              Nothing matches “{query}”.
-            </p>
-          )}
-          {shown.map((c, i) => (
-            <div
-              key={c.id}
-              id={`qa-${c.id}`}
-              role="option"
-              aria-selected={i === at}
-              onPointerMove={() => setActive(i)}
-              onClick={() => run(c)}
-              className={cn(
-                "type-body-compact flex cursor-default items-center gap-3 rounded-md px-3 py-2",
-                i === at && "bg-muted"
-              )}
-            >
-              <span className="flex-1 truncate">{c.label}</span>
-              <span className="type-small shrink-0 text-muted-foreground">
-                {c.keys ?? c.group}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+        <CommandList className="max-h-[min(26rem,60vh)]">
+          <CommandEmpty>Nothing matches “{query}”.</CommandEmpty>
+          <CommandGroup>
+            {shown.map((c) => (
+              <CommandItem key={c.id} value={c.id} onSelect={() => run(c)}>
+                <span className="truncate">{c.label}</span>
+                <CommandShortcut className="shrink-0 tracking-normal">
+                  {c.keys ?? c.group}
+                </CommandShortcut>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </Command>
+    </CommandDialog>
   )
 }

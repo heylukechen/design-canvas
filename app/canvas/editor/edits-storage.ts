@@ -32,7 +32,8 @@ const PROPS = new Set([
 const VALUE =
   /^(var\(--[\w-]+\)|#[0-9a-fA-F]{6}|-?\d+(\.\d+)?(px|em)?|normal|transparent|row|column|flex-start|flex-end|center|stretch|baseline|space-between|cover|contain|100% 100%|solid|none|top|bottom|left|right)$/
 const SHADOWS = new Set<string>(Object.values(IMAGE_SHADOWS))
-const SRC = /^[\w./-]+\.tsx:\d+:\d+$/
+// Route folders included: app/(shop)/[id]/@modal/card.tsx:3:5.
+const SRC = /^[\w./()[\]@+ -]+\.tsx:\d+:\d+$/
 const WORD = /^[\w-]{1,40}$/
 const LAYER = /^[A-Za-z_$][\w$.:-]{0,59}$/
 const PROP_NAME = /^[a-z][A-Za-z0-9]{0,39}$/

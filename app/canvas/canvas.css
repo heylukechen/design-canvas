@@ -132,8 +132,7 @@
 
 @layer base {
   /* Fallbacks: a neutral, shadcn-style palette and a blue brand scale. Set
-     your own values in your :root and .dark (and in tokens.json, which the
-     editor reads its options from). */
+     your own values in your :root and .dark. */
   :where(:root) {
     /* Brand scale. Swap these ten for your own. */
     --brand-50: #eff6ff;

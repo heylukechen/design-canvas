@@ -1,23 +1,24 @@
 "use client"
 
 // The Assets tab, as Figma's: the shadcn/ui components, each drawn live,
-// grouped as atoms, molecules and organisms. Click one to add it (into the
+// grouped as the app's own, atoms, molecules and organisms. Click one to add it (into the
 // selected frame, or the middle of the view); drag one onto the canvas to
 // drop it where you let go.
 
-import { Search } from "lucide-react"
 import * as React from "react"
 import { createPortal } from "react-dom"
 
-import { LIBRARY, type LibraryEntry, withDefaults } from "../library"
+import { Card } from "@/components/ui/card"
+
+import { Boundary } from "../boundary"
+import { GROUPS, LIBRARY, type LibraryEntry, withDefaults } from "../library"
 import { addComponent } from "./canvas-components"
 import { editor } from "./editor-store"
 import { entityOf } from "./entities"
 import { trackPointer } from "./placed-store"
 import type { CanvasShape } from "./shapes-store"
 import { tools } from "./tools-store"
-
-const GROUPS = ["Atoms", "Molecules", "Organisms"] as const
+import { SearchField } from "./panel-fields"
 
 /** Where a click adds: the one frame selected, or nothing (the view's middle). */
 export function selectedFrame() {
@@ -76,20 +77,13 @@ export function AssetsView() {
 
   return (
     <>
-      <label className="mx-2 mt-2 flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2 focus-within:ring-2 focus-within:ring-ring/50">
-        <Search
-          className="size-3.5 shrink-0 text-muted-foreground"
-          aria-hidden
-        />
-        <input
-          type="search"
-          value={query}
-          placeholder="Search components"
-          aria-label="Search components"
-          onChange={(e) => setQuery(e.target.value)}
-          className="type-small min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
-        />
-      </label>
+      <SearchField
+        className="mx-2 mt-2"
+        value={query}
+        placeholder="Search components"
+        aria-label="Search components"
+        onChange={(e) => setQuery(e.target.value)}
+      />
       <div className="flex flex-1 flex-col gap-4 overflow-auto px-2 py-3">
         {GROUPS.map((group) => {
           const entries = LIBRARY.filter(
@@ -98,11 +92,12 @@ export function AssetsView() {
           if (!entries.length) return null
           return (
             <section key={group} className="flex flex-col gap-2">
-              <h3 className="type-overline pl-1 text-muted-foreground">
+              <h3 className="text-xs font-medium pl-1 text-muted-foreground">
                 {group}
               </h3>
               {entries.map((entry) => (
-                <div
+                <Card
+                  size="sm"
                   key={entry.id}
                   role="button"
                   tabIndex={0}
@@ -115,7 +110,7 @@ export function AssetsView() {
                       addComponent(entry.id, undefined, selectedFrame())
                     }
                   }}
-                  className="flex cursor-default flex-col gap-1.5 rounded-md border border-border p-2 text-left outline-none select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="shrink-0 cursor-default gap-1.5 px-3 outline-none select-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <span
                     aria-hidden
@@ -123,11 +118,13 @@ export function AssetsView() {
                     className="pointer-events-none flex h-14 items-center overflow-hidden"
                   >
                     <span className="origin-left scale-75">
-                      {entry.render(withDefaults(entry, {}))}
+                      <Boundary name={entry.name}>
+                        {entry.render(withDefaults(entry, {}))}
+                      </Boundary>
                     </span>
                   </span>
-                  <span className="type-label-sm">{entry.name}</span>
-                </div>
+                  <span className="text-sm font-medium">{entry.name}</span>
+                </Card>
               ))}
             </section>
           )
@@ -137,7 +134,7 @@ export function AssetsView() {
         createPortal(
           <div
             aria-hidden
-            className="type-label-sm pointer-events-none fixed z-[80] rounded-md bg-brand-solid px-2 py-1 text-brand-solid-foreground shadow-md"
+            className="text-sm font-medium pointer-events-none fixed z-[80] rounded-md bg-foreground px-2 py-1 text-background shadow-md"
             style={{ left: ghost.x + 8, top: ghost.y + 8 }}
           >
             {ghost.name}

@@ -91,7 +91,7 @@ export function ExportSection() {
           </div>
         </>
       ) : (
-        <span className="type-small text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Select one layer to export it as an image.
         </span>
       )}

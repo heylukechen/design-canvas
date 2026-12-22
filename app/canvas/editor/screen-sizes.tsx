@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
-import { CANVAS_ITEMS } from "../registry"
+import { CARDS } from "../cards"
 import { useCanvasItems } from "../use-canvas-items"
 import { editor } from "./editor-store"
 import { ownText, setOwnText } from "./own-text"
@@ -35,7 +35,7 @@ const SIZES = [
  */
 export function ScreenSizes({ item }: { item: string }) {
   const items = useCanvasItems()
-  const entry = CANVAS_ITEMS.find((i) => i.id === item)
+  const entry = CARDS.find((i) => i.id === item)
   const root = React.useRef<HTMLDivElement>(null)
   const version = React.useSyncExternalStore(
     editor.subscribe,
@@ -91,11 +91,11 @@ export function ScreenSizes({ item }: { item: string }) {
   return (
     <section
       aria-label="Screen sizes"
-      className="fixed bottom-16 z-[44] flex flex-col overflow-hidden rounded-[10px] border border-border bg-background shadow-md"
+      className="fixed bottom-16 z-[44] flex flex-col overflow-hidden rounded-lg border border-border bg-background shadow-md"
       style={{ right, top, left: leftEdge() }}
     >
       <header className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <h2 className="type-label-md">Screen sizes</h2>
+        <h2 className="text-sm font-medium">Screen sizes</h2>
         <Select value={item} onValueChange={(id) => tools.showSizes(id)}>
           <SelectTrigger size="sm" className="w-56" aria-label="Canvas item">
             <SelectValue />
@@ -124,7 +124,7 @@ export function ScreenSizes({ item }: { item: string }) {
       >
         {SIZES.map((size) => (
           <figure key={size.width} className="flex shrink-0 flex-col gap-2">
-            <figcaption className="type-small text-muted-foreground">
+            <figcaption className="text-xs text-muted-foreground">
               {size.label} · {size.width}px
             </figcaption>
             <div data-canvas-copy={entry.id} style={{ width: size.width }}>

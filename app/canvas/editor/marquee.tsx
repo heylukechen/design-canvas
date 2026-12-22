@@ -96,7 +96,7 @@ export function Marquee() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed z-[46] border border-brand-from bg-brand-from/10"
+      className="pointer-events-none fixed z-[46] border border-foreground bg-foreground/10"
       style={{ left: m.x, top: m.y, width: m.w, height: m.h }}
     />
   )

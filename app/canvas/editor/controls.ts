@@ -1,7 +1,7 @@
 // The editor's property controls: what each one reads from an element, the
 // token options it offers, and the CSS a pick sets.
 
-import { COLORS, RADII, SPACING, TYPE } from "./tokens"
+import { APP_SHADOWS, COLORS, RADII, SPACING, TYPE } from "./tokens"
 
 // Resolve token variables to computed colours with one hidden probe, so the
 // panel can say which token an element already uses in the current theme.
@@ -197,16 +197,19 @@ const STROKES = [0, 1, 2, 4].map((n) => ({
   value: `${n}px`,
 }))
 
-// Elevation, by the theme's own variables (globals.css) and never by value.
-// Only the modal's is in tokens.json; the rest are the theme's scale.
-const SHADOWS = [
-  { id: "none", label: "None", var: "" },
+// Elevation, by the theme's own variables and never by value.
+const DEFAULT_SHADOWS = [
   { id: "xs", label: "xs", var: "--shadow-xs" },
   { id: "sm", label: "sm", var: "--shadow-sm" },
   { id: "md", label: "md", var: "--shadow-md" },
   { id: "lg", label: "lg", var: "--shadow-lg" },
   { id: "xl", label: "xl", var: "--shadow-xl" },
-  { id: "modal", label: "modal", var: "--modal-shadow" },
+]
+const SHADOWS = [
+  { id: "none", label: "None", var: "" },
+  // The app's own first; one it redefines takes the default's place.
+  ...APP_SHADOWS.map((s) => ({ id: s.name, label: s.name, var: s.cssVar })),
+  ...DEFAULT_SHADOWS.filter((d) => !APP_SHADOWS.some((s) => s.name === d.id)),
 ]
 
 /** The distinct line heights the type tokens use, each named for the first token with it. */
@@ -214,12 +217,17 @@ const LINE_HEIGHTS: Option[] = []
 /** The distinct letter spacings the type tokens use ("0" is normal). */
 const TRACKINGS: Option[] = []
 for (const t of TYPE) {
-  if (!LINE_HEIGHTS.some((o) => o.id === t.lineHeight))
+  if (t.lineHeight && !LINE_HEIGHTS.some((o) => o.id === t.lineHeight))
     LINE_HEIGHTS.push({ id: t.lineHeight, label: `${t.lineHeight} · ${t.id}` })
   const tracking = t.tracking === "normal" ? "0" : t.tracking
-  if (!TRACKINGS.some((o) => o.id === tracking))
+  if (tracking && !TRACKINGS.some((o) => o.id === tracking))
     TRACKINGS.push({ id: tracking, label: `${tracking} · ${t.id}` })
 }
+// Always there, whatever the app's own type tokens name.
+if (!LINE_HEIGHTS.some((o) => o.id === "1.5"))
+  LINE_HEIGHTS.push({ id: "1.5", label: "1.5" })
+if (!TRACKINGS.some((o) => o.id === "0"))
+  TRACKINGS.unshift({ id: "0", label: "0 · normal" })
 
 const OPACITY_STEPS = ["1", "0.9", "0.75", "0.5", "0.25", "0.1", "0"]
 
@@ -268,8 +276,7 @@ export const SPLIT_GROUPS = [
   },
 ] as const
 
-// In the order of Figma's Design panel: layout, appearance, fill, stroke,
-// then text (the panel shows Text only for elements that have some).
+// Each names its section; SECTIONS puts those in the order of Figma's panel.
 export const CONTROLS: Control[] = [
   keywordControl(
     "direction",
@@ -438,7 +445,7 @@ export const CONTROLS: Control[] = [
   },
   {
     control: "shadow",
-    section: "Appearance",
+    section: "Effects",
     label: "Shadow",
     // A line is 2px of colour; a shadow on it only smudges.
     show: (_, el) => el.getAttribute("data-kind") !== "vector",
@@ -548,14 +555,14 @@ export const CONTROLS: Control[] = [
       const lh = px(cs.lineHeight)
       const match = TYPE.find((t) => {
         const tSize = px(t.size)
+        if (tSize !== size) return false
+        if (t.weight !== null && String(t.weight) !== cs.fontWeight)
+          return false
+        if (t.lineHeight === null) return true
         const tLh = t.lineHeight.endsWith("px")
           ? px(t.lineHeight)
           : px(String(tSize * parseFloat(t.lineHeight)))
-        return (
-          tSize === size &&
-          String(t.weight) === cs.fontWeight &&
-          Math.abs(tLh - lh) < 0.6
-        )
+        return Math.abs(tLh - lh) < 0.6
       })
       return { id: match?.id ?? "", custom: `${size}px / ${cs.fontWeight}` }
     },
@@ -568,9 +575,9 @@ export const CONTROLS: Control[] = [
       const t = TYPE.find((t) => t.id === id)!
       return {
         "font-size": t.size,
-        "font-weight": String(t.weight),
-        "line-height": t.lineHeight,
-        "letter-spacing": t.tracking,
+        ...(t.weight !== null ? { "font-weight": String(t.weight) } : {}),
+        ...(t.lineHeight !== null ? { "line-height": t.lineHeight } : {}),
+        ...(t.tracking !== null ? { "letter-spacing": t.tracking } : {}),
       }
     },
   },
@@ -648,7 +655,15 @@ export function describe(c: Control, r: Reading) {
   return r.id ? optionLabel(c, r.id) : `custom · ${r.custom}`
 }
 
-export const SECTIONS = ["Layout", "Appearance", "Fill", "Stroke", "Text"]
+// Figma's order; the panel shows Text only for elements that have some.
+export const SECTIONS = [
+  "Layout",
+  "Appearance",
+  "Text",
+  "Fill",
+  "Stroke",
+  "Effects",
+]
 
 /** "Text style", "Fill", "Border colour", "Padding X"… */
 export function changeName(c: Control) {

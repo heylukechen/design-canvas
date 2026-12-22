@@ -8,7 +8,7 @@
 import * as React from "react"
 
 import { pages } from "./pages-store"
-import { CANVAS_ITEMS } from "./registry"
+import { CARDS } from "./cards"
 
 export function useCanvasItems() {
   const version = React.useSyncExternalStore(
@@ -17,13 +17,11 @@ export function useCanvasItems() {
     () => -1
   )
   return React.useMemo(() => {
-    if (version === -1) return CANVAS_ITEMS
+    if (version === -1) return CARDS
     const page = pages.current
     if (!page.cards) return []
     const hidden = new Set(page.hidden ?? [])
-    return hidden.size
-      ? CANVAS_ITEMS.filter((item) => !hidden.has(item.id))
-      : CANVAS_ITEMS
+    return hidden.size ? CARDS.filter((item) => !hidden.has(item.id)) : CARDS
   }, [version])
 }
 
@@ -35,7 +33,6 @@ export function useCanvasItems() {
 export function removeCard(id: string) {
   const page = pages.current
   const hidden = new Set([...(page.hidden ?? []), id])
-  if (CANVAS_ITEMS.every((item) => hidden.has(item.id)))
-    pages.setCards(page.id, false)
+  if (CARDS.every((item) => hidden.has(item.id))) pages.setCards(page.id, false)
   else pages.hideCard(page.id, id)
 }

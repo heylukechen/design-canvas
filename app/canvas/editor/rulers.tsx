@@ -125,7 +125,7 @@ function GuideLine({
         }
       />
       <span
-        className="type-label-2xs absolute rounded-sm bg-destructive px-1 text-destructive-foreground tabular-nums"
+        className="text-xs font-medium absolute rounded-sm bg-destructive px-1 text-destructive-foreground tabular-nums"
         style={
           horizontal
             ? { left: RULER + 4, top: -16 }
@@ -235,8 +235,8 @@ function drawRuler(
   if (sel) {
     const a = axis === "x" ? sel.x : sel.y
     const b = axis === "x" ? sel.x + sel.width : sel.y + sel.height
-    ctx.fillStyle = color("--brand-from")
-    ctx.globalAlpha = 0.3
+    ctx.fillStyle = color("--foreground")
+    ctx.globalAlpha = 0.15
     if (axis === "x") ctx.fillRect(a, 0, b - a, h)
     else ctx.fillRect(0, a, w, b - a)
     ctx.globalAlpha = 1

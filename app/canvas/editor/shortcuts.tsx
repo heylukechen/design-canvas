@@ -124,12 +124,14 @@ export function ShortcutsSheet() {
         <div className="grid max-h-[70vh] gap-x-10 gap-y-6 overflow-y-auto sm:grid-cols-2">
           {GROUPS.map((g) => (
             <section key={g.title} className="flex flex-col gap-2">
-              <h3 className="type-overline text-muted-foreground">{g.title}</h3>
+              <h3 className="text-xs font-medium text-muted-foreground">
+                {g.title}
+              </h3>
               <dl className="flex flex-col gap-1.5">
                 {g.rows.map(([what, keys]) => (
                   <div
                     key={what}
-                    className="type-body-compact flex items-baseline justify-between gap-4"
+                    className="text-sm flex items-baseline justify-between gap-4"
                   >
                     <dt>{what}</dt>
                     <dd className="shrink-0 text-muted-foreground">{keys}</dd>

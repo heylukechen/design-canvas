@@ -1,9 +1,19 @@
 "use client"
 
-import { ArrowUpToLine, PenLine, Redo2, Undo2 } from "lucide-react"
+import {
+  ArrowUpToLine,
+  PenLine,
+  Redo2,
+  Scan,
+  SquareDashed,
+  Undo2,
+} from "lucide-react"
 import * as React from "react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Toggle } from "@/components/ui/toggle"
 import { cn } from "@/lib/utils"
 
 import { AlignRow } from "./align-row"
@@ -29,8 +39,6 @@ import { startTextEdit } from "./text-edit"
 import { texts } from "./texts-store"
 import { panelTop, rightPanelShown, tools } from "./tools-store"
 
-type View = "properties" | "changes"
-
 export function PropertiesPanel({
   className,
   style,
@@ -45,8 +53,6 @@ export function PropertiesPanel({
   // the controls read the page after a frame changes (auto layout).
   usePlacedLayer()
   React.useSyncExternalStore(texts.subscribe, texts.getVersion, () => 0)
-  const [view, setView] = React.useState<View>("properties")
-  const views: View[] = ["properties", "changes"]
   const changes = editor.changes()
   // A window too narrow for both side panels shows the open one only.
   if (!rightPanelShown(true)) return null
@@ -55,63 +61,52 @@ export function PropertiesPanel({
     <aside
       aria-label="Edit properties"
       className={cn(
-        "fixed bottom-16 z-50 flex w-80 flex-col overflow-hidden rounded-[10px] border border-border bg-background text-foreground shadow-md",
+        "fixed bottom-16 z-50 flex w-80 flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-md",
         className
       )}
       style={{ top: panelTop(true), right: 12, ...style }}
     >
-      <header className="flex items-center gap-1 border-b border-border px-2 py-1.5">
-        <div
-          role="tablist"
-          aria-label="Editor view"
-          className="flex flex-1 gap-0.5"
-        >
-          {views.map((v) => (
-            <button
-              key={v}
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={cn(
-                "type-label-sm relative rounded-md px-2 py-1 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                view === v
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
+      <Tabs defaultValue="properties" className="min-h-0 flex-1 gap-0">
+        <header className="flex items-center gap-1 border-b border-border px-2 py-1.5">
+          <TabsList>
+            <TabsTrigger value="properties">Properties</TabsTrigger>
+            <TabsTrigger value="changes">
+              Changes
+              {changes.length > 0 && (
+                <Badge variant="secondary">{changes.length}</Badge>
               )}
-            >
-              {v === "properties"
-                ? "Properties"
-                : `Changes${changes.length ? ` · ${changes.length}` : ""}`}
-            </button>
-          ))}
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Undo"
-          title="Undo (⌘Z)"
-          disabled={!editor.canUndo}
-          onClick={() => editor.undo()}
-        >
-          <Undo2 />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Redo"
-          title="Redo (⇧⌘Z)"
-          disabled={!editor.canRedo}
-          onClick={() => editor.redo()}
-        >
-          <Redo2 />
-        </Button>
-      </header>
+            </TabsTrigger>
+          </TabsList>
+          <span className="flex-1" />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Undo"
+            title="Undo (⌘Z)"
+            disabled={!editor.canUndo}
+            onClick={() => editor.undo()}
+          >
+            <Undo2 />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Redo"
+            title="Redo (⇧⌘Z)"
+            disabled={!editor.canRedo}
+            onClick={() => editor.redo()}
+          >
+            <Redo2 />
+          </Button>
+        </header>
 
-      {view === "properties" ? (
-        <PropertiesView />
-      ) : (
-        <ChangesView changes={changes} />
-      )}
+        <TabsContent value="properties" className="flex min-h-0 flex-col">
+          <PropertiesView />
+        </TabsContent>
+        <TabsContent value="changes" className="flex min-h-0 flex-col">
+          <ChangesView changes={changes} />
+        </TabsContent>
+      </Tabs>
     </aside>
   )
 }
@@ -124,7 +119,7 @@ function PropertiesView() {
   if (!el) {
     if (tools.designTool === "frame") return <FramePresetList />
     return (
-      <p className="type-small p-3 text-muted-foreground">
+      <p className="text-xs p-3 text-muted-foreground">
         Click anything in a preview to select it, or double-click text to type
         over it. Shift-click adds to the selection; Shift+Enter selects the
         parent.
@@ -178,14 +173,14 @@ function PropertiesView() {
     <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="type-label-md">
+          <span className="text-sm font-medium">
             {els.length > 1
               ? `${els.length} elements`
               : (layerLabel(el) ??
                 `<${(instance && el.getAttribute("data-layer")) || el.tagName.toLowerCase()}>`)}
           </span>
           <span
-            className="type-small truncate text-muted-foreground"
+            className="text-xs truncate text-muted-foreground"
             title={srcOf(el)}
           >
             {shortSrc(srcOf(el))}
@@ -227,34 +222,36 @@ function PropertiesView() {
               // The toggle sits with the first row of its group.
               const toggle =
                 g && c.control === (open ? g.sides[0] : g.combined[0]) ? (
-                  <button
-                    type="button"
-                    aria-pressed={open}
-                    onClick={() =>
-                      setSplitOpen({ ...splitOpen, [g.id]: !open })
+                  <Toggle
+                    pressed={open}
+                    aria-label={g.toggle}
+                    title={g.toggle}
+                    onPressedChange={(on) =>
+                      setSplitOpen({ ...splitOpen, [g.id]: on })
                     }
-                    className={cn(
-                      "type-small ml-[80px] w-fit rounded-md px-2 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                      open
-                        ? "bg-brand-tint text-brand-tint-ink"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    )}
+                    className="size-8 shrink-0 px-0"
                   >
-                    {g.toggle}
-                  </button>
+                    {g.id === "radius" ? (
+                      <Scan aria-hidden />
+                    ) : (
+                      <SquareDashed aria-hidden />
+                    )}
+                  </Toggle>
+                ) : g ? (
+                  // Keeps the group's fields in line with its first.
+                  <span aria-hidden className="size-8 shrink-0" />
                 ) : null
               return (
-                <React.Fragment key={c.control}>
-                  <TokenSelect
-                    label={c.label}
-                    value={reading.id}
-                    custom={reading.custom}
-                    groups={c.groups}
-                    kind={c.custom}
-                    onChange={(id) => applyControl(c, id)}
-                  />
-                  {toggle}
-                </React.Fragment>
+                <TokenSelect
+                  key={c.control}
+                  label={c.label}
+                  value={reading.id}
+                  custom={reading.custom}
+                  groups={c.groups}
+                  kind={c.custom}
+                  action={toggle}
+                  onChange={(id) => applyControl(c, id)}
+                />
               )
             })}
           </Section>
@@ -265,7 +262,7 @@ function PropertiesView() {
         <Section title="Content">
           <div className="flex items-center gap-2">
             <span
-              className="type-body-compact min-w-0 flex-1 truncate"
+              className="text-sm min-w-0 flex-1 truncate"
               title={ownText(el)}
             >
               {ownText(el)}

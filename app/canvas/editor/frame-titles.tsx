@@ -13,6 +13,7 @@ import { startMove } from "./move"
 import { shapeName, shapes } from "./shapes-store"
 import { inView, tools } from "./tools-store"
 import { useFrameValue } from "./use-frame-value"
+import { RenameInput } from "./panel-fields"
 
 const elementOf = (id: string) =>
   document.querySelector<HTMLElement>(`[data-canvas-shape="${CSS.escape(id)}"]`)
@@ -87,31 +88,25 @@ export function FrameTitles() {
           (el) => el.getAttribute("data-canvas-shape") === t.id
         )
         return renaming === t.id ? (
-          <input
+          <RenameInput
             key={t.id}
-            autoFocus
-            defaultValue={t.name}
-            aria-label="Frame name"
-            maxLength={60}
-            onFocus={(e) => e.currentTarget.select()}
-            onBlur={(e) => rename(t.id, e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") rename(t.id, e.currentTarget.value)
-              if (e.key === "Escape") setRenaming(null)
-            }}
-            className="type-small pointer-events-auto absolute h-5 rounded-sm bg-background px-1 text-foreground ring-1 ring-brand-from outline-none"
-            style={{ left: t.x - 4, top: t.y - 22, width: Math.max(120, t.w) }}
+            value={t.name}
+            label="Frame name"
+            onRename={(v) => rename(t.id, v)}
+            onCancel={() => setRenaming(null)}
+            className="pointer-events-auto absolute"
+            style={{ left: t.x - 4, top: t.y - 26, width: Math.max(120, t.w) }}
           />
         ) : (
           <div
             key={t.id}
             className={cn(
               "absolute h-5 cursor-default truncate select-none",
-              t.section ? "type-label-md" : "type-small",
+              t.section ? "text-sm font-medium" : "text-xs",
               grab && "pointer-events-auto",
               isSel
-                ? "text-brand-solid"
-                : "text-muted-foreground hover:text-brand-solid"
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground"
             )}
             style={{ left: t.x, top: t.y - 20, maxWidth: t.w }}
             onPointerDown={press(t.id)}

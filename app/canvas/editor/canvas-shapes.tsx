@@ -322,7 +322,7 @@ export function CanvasShapesLayer() {
           tool === "line" ? (
             <div
               aria-hidden
-              className="pointer-events-none fixed z-[60] h-0.5 origin-left bg-brand-from"
+              className="pointer-events-none fixed z-[60] h-0.5 origin-left bg-foreground"
               style={{
                 left: draft.x,
                 top: draft.y,
@@ -333,7 +333,7 @@ export function CanvasShapesLayer() {
           ) : (
             <div
               aria-hidden
-              className={`pointer-events-none fixed z-[60] border border-brand-from bg-brand-from/10 ${tool === "ellipse" ? "rounded-full" : ""}`}
+              className={`pointer-events-none fixed z-[60] border border-foreground bg-foreground/10 ${tool === "ellipse" ? "rounded-full" : ""}`}
               style={{
                 left: draft.x,
                 top: draft.y,

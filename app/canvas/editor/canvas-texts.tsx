@@ -216,7 +216,7 @@ export function CanvasTextsLayer() {
         createPortal(
           <div
             aria-hidden
-            className="pointer-events-none fixed z-[60] border border-dashed border-brand-from"
+            className="pointer-events-none fixed z-[60] border border-dashed border-foreground"
             style={{
               left: draft.left,
               top: draft.top,

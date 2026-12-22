@@ -30,6 +30,7 @@ const MANIFEST = ".design-canvas.json"
 const DEPS = [
   "class-variance-authority",
   "clsx",
+  "cmdk",
   "fflate",
   "fzstd",
   "kiwi-schema",
@@ -594,7 +595,7 @@ function run(argv) {
     )
   if (command === "init")
     notes.push(
-      `Next: run your dev server and open /canvas. Add your own cards in ${canvasDir}/registry.tsx (see ${canvasDir}/README.md).`,
+      `Next: run your dev server and open /canvas. To add a card, put a <name>.canvas.tsx file next to a component (see ${canvasDir}/README.md).`,
       "Changes → Save writes the designer's edits to canvas-changes/; in Claude Code, /apply-canvas-changes applies them."
     )
   return finish(notes)

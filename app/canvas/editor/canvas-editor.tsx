@@ -56,6 +56,8 @@ import { SnapGuides } from "./snap-guides"
 import { toBox, union } from "./snap"
 import { startTextEdit } from "./text-edit"
 import { inView, readCamera, tools } from "./tools-store"
+import { THEME_CSS } from "./tokens"
+import { Tooltips } from "./tooltips"
 import { useFrameValue } from "./use-frame-value"
 
 /**
@@ -102,6 +104,8 @@ export function CanvasEditor() {
   return (
     <>
       <CanvasTools />
+      <Tooltips />
+      {THEME_CSS && <style>{THEME_CSS}</style>}
       {hand && <style>{HAND_CSS}</style>}
       {editor.enabled && (
         <>
@@ -799,22 +803,22 @@ export function SelectionOverlay() {
           key={b.key}
           className={
             b.kind === "selected"
-              ? "absolute outline-2 outline-brand-from"
+              ? "absolute outline-2 outline-offset-1 outline-foreground ring-1 ring-background"
               : b.kind === "all"
-                ? "absolute outline-1 outline-brand-from"
+                ? "absolute outline-1 outline-foreground"
                 : b.kind === "peer"
-                  ? "absolute outline-1 outline-brand-from outline-dashed"
-                  : "absolute outline-1 outline-brand-from/70"
+                  ? "absolute outline-1 outline-foreground outline-dashed"
+                  : "absolute outline-1 outline-foreground/60"
           }
           style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
         >
           {b.label && (
-            <span className="type-label-2xs absolute -top-5 left-0 rounded-sm bg-brand-solid px-1 whitespace-nowrap text-brand-solid-foreground">
+            <span className="text-xs font-medium absolute -top-5 left-0 rounded-sm bg-foreground px-1 whitespace-nowrap text-background">
               {b.label}
             </span>
           )}
           {b.size && (
-            <span className="type-label-2xs absolute top-full left-1/2 mt-1.5 -translate-x-1/2 rounded-sm bg-brand-solid px-1 whitespace-nowrap text-brand-solid-foreground tabular-nums">
+            <span className="text-xs font-medium absolute top-full left-1/2 mt-1.5 -translate-x-1/2 rounded-sm bg-foreground px-1 whitespace-nowrap text-background tabular-nums">
               {b.size}
             </span>
           )}

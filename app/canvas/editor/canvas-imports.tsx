@@ -2,8 +2,11 @@
 
 import * as React from "react"
 import { createPortal } from "react-dom"
+
+import { Badge } from "@/components/ui/badge"
 import { PenTool } from "lucide-react"
 
+import { UNTAGGED } from "../boundary"
 import { editor } from "./editor-store"
 import { placedImport } from "./entities"
 import {
@@ -28,6 +31,7 @@ import {
 } from "./nesting"
 import { onFrameRemoved } from "./shapes-store"
 import { readCamera } from "./tools-store"
+import { notify } from "./notice"
 
 /**
  * Reference cards for things brought in from elsewhere: Figma frames pasted
@@ -170,10 +174,10 @@ export function CanvasImportsLayer() {
                 in Figma — so references pack tightly in a frame or stack,
                 where the name is left to Layers. */}
             {!t.parent && (
-              <div className="type-small absolute bottom-full left-0 mb-1.5 flex w-max max-w-[480px] items-center gap-1.5 text-muted-foreground">
-                <span className="type-label-2xs rounded-sm bg-warning/15 px-1.5 py-0.5 text-warning">
+              <div className="text-xs absolute bottom-full left-0 mb-1.5 flex w-max max-w-[480px] items-center gap-1.5 text-muted-foreground">
+                <Badge {...UNTAGGED} variant="secondary">
                   Reference
-                </span>
+                </Badge>
                 <span className="truncate">
                   {t.kind === "dom"
                     ? `${t.layer} from ${t.route}`
@@ -185,19 +189,21 @@ export function CanvasImportsLayer() {
               {t.kind === "dom" ? (
                 <Snapshot html={t.html} w={t.w} h={t.h} />
               ) : (
-                <div className="flex h-[200px] w-[360px] flex-col justify-between rounded-[10px] border border-dashed border-border bg-card p-4 text-foreground">
+                <div className="flex h-[200px] w-[360px] flex-col justify-between rounded-lg border border-dashed border-border bg-card p-4 text-foreground">
                   <div className="flex items-center gap-2">
                     <PenTool
                       className="size-5 text-muted-foreground"
                       aria-hidden
                     />
-                    <span className="type-label-lg truncate">{t.name}</span>
+                    <span className="text-base font-medium truncate">
+                      {t.name}
+                    </span>
                   </div>
-                  <p className="type-small text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     A Figma frame to rebuild here with design-system components.
                     Ask Claude to bring it in — the export lists it too.
                   </p>
-                  <span className="type-small truncate text-brand-solid">
+                  <span className="text-xs truncate text-muted-foreground">
                     {t.url}
                   </span>
                 </div>
@@ -243,7 +249,7 @@ const Snapshot = React.memo(function Snapshot({
   return (
     <div
       ref={ref}
-      className="w-fit overflow-hidden rounded-[10px] outline-1 outline-border outline-dashed"
+      className="w-fit overflow-hidden rounded-lg outline-1 outline-border outline-dashed"
       // At least its captured size; it grows with edits rather than clipping them.
       style={{ minWidth: w, minHeight: h }}
       dangerouslySetInnerHTML={inner}
@@ -279,7 +285,7 @@ async function pasteFigma(html: string) {
       ...(built.fileKey ? { fileKey: built.fileKey } : {}),
     })
   } catch (err) {
-    window.alert(
+    notify(
       `Couldn't read that Figma copy: ${err instanceof Error ? err.message : err}. ` +
         "Try copying the frame again, or paste its link (Copy link to selection) instead."
     )

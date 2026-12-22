@@ -11,7 +11,7 @@ Nothing on the canvas writes to your code by itself. The export is the hand-off.
 - **Canvas**: pan, zoom, fit, pages, rulers and guides, layout grids, X-ray, measuring, screen-size previews, light and dark themes.
 - **Editor**: select any element of a card, change it with token-only controls (colour, type, spacing, radius, shadow, layout), retype text in place, undo and redo.
 - **Made on the canvas**: text, rectangles, ellipses, lines, frames, groups, sections, images, auto layout, constraints, snapping, smart spacing, align and distribute, a Scale tool.
-- **shadcn/ui components**: an Assets tab places stock shadcn/ui components with editable props, and can swap one for another.
+- **Components**: an Assets tab places your app's own `components/ui` components (stock shadcn/ui ones where it has none) with editable props, and can swap one for another.
 - **From Figma**: paste a frame copied in Figma (decoded from the clipboard) or a Figma link.
 - **Export**: a Markdown change list per source line; a layer as PNG or SVG; a page as one `.json` file to hand to someone else.
 - **Quick actions** (⌘K) for every command, and a shortcuts sheet (`?`).
@@ -58,12 +58,12 @@ The dry run lists every change and makes none. `init` then adds:
 - **Four small edits**: `@import "./canvas/canvas.css"` in your global stylesheet, `withDesignCanvas(…)` round your Next config's export, `suppressHydrationWarning` on your root layout's `<html>` (the theme switch sets its class), and `/canvas-changes/` in `.gitignore`.
 - **The packages it imports** that your app doesn't have yet, installed with your package manager (`--skip-install` prints the command instead).
 
-Run your dev server and open `/canvas`. Write your own cards in `app/canvas/previews/` and list them in `app/canvas/registry.tsx`.
+Run your dev server and open `/canvas`. It finds your cards, tokens and components by itself: see [Make it yours](#make-it-yours).
 
 | Command | What it does |
 | --- | --- |
 | `init` | Adds the canvas. |
-| `update` | Brings the canvas up to this repo's version. Your cards (`previews/`, `registry.tsx`) and `tokens.json` stay as they are. |
+| `update` | Brings the canvas up to this repo's version. Your cards (`previews/`, `registry.tsx`) and `tokens.json` stay as they are. Restart the dev server after it. |
 | `remove --yes` | Takes it all out and undoes the edits. Without `--yes` it lists what would go. The packages stay; it names them. |
 
 A manifest, `app/canvas/.design-canvas.json`, records what was added, so commit it with the rest.
@@ -81,9 +81,24 @@ A manifest, `app/canvas/.design-canvas.json`, records what was added, so commit 
 
 ## Make it yours
 
-- **Your cards.** Write a component in `app/canvas/previews/` with mock data and list it in `CANVAS_ITEMS` (`app/canvas/registry.tsx`).
-- **Your tokens.** The editor only offers what `app/canvas/tokens.json` lists. `app/canvas/canvas.css` gives each token a fallback value (a neutral shadcn-style set with a blue brand scale); set your own in your global stylesheet's `:root` and `.dark`, and yours win. Keep `tokens.json` in step with them.
-- **Your components.** `app/canvas/library.tsx` lists what the Assets tab can place: add an entry per component, with its props and how it renders and is written as JSX. The ones here are stock shadcn/ui components in `components/ui/`.
+- **Your cards.** Put a `<name>.canvas.tsx` file next to any component. Each component it exports becomes a card, with nothing to register:
+
+  ```tsx
+  // components/pricing-table.canvas.tsx
+  import { PricingTable } from "./pricing-table"
+
+  export default function Card() {
+    return <PricingTable plans={[{ name: "Starter", price: 12 }]} />
+  }
+
+  export function Empty() {
+    return <PricingTable plans={[]} />
+  }
+  ```
+
+  Use mock data: a card runs in the browser, without your app's providers or server code. To set a size, add `export const card = { name: "Pricing", width: 480 }`.
+- **Your tokens.** The editor offers the colours, type sizes, radii, shadows and spacing step in your stylesheet's Tailwind `@theme`. To choose the list yourself, edit `app/canvas/tokens.json` and change its `$meta.name`: it then stays, and your theme's tokens are added to it. `app/canvas/canvas.css` gives the shipped tokens fallback values; any you set in `:root` and `.dark` win.
+- **Your components.** Assets reads `components/ui/` (or `src/components/ui/`), with props and `cva` variants taken from the source. For other folders, pass `{ components: ["src/design-system"] }` as `withDesignCanvas`'s second argument. A component made of several parts, or one that needs data, isn't listed: write a card for it.
 - **Your app.** See [Add it to your app](#add-it-to-your-app). Your own components get source tags when they live under `app/` or `components/`; for other folders, pass `{ include: /(^|\/)src\/ui\// }` as `withDesignCanvas`'s second argument. `BASE` in `app/canvas/pages-store.ts` is the storage prefix.
 
 ## Good to know

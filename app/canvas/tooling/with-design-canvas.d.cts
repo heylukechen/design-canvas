@@ -9,5 +9,5 @@ type ConfigFn = (
 /** See with-design-canvas.cjs. */
 export declare function withDesignCanvas(
   config?: NextConfig | ConfigFn,
-  options?: { include?: RegExp }
+  options?: { include?: RegExp; components?: string[] }
 ): ConfigFn

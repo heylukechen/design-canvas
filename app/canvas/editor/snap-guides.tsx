@@ -44,7 +44,7 @@ export function SnapGuides() {
             }
           >
             {g.label && (
-              <span className="type-label-2xs absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-destructive px-1 text-destructive-foreground tabular-nums">
+              <span className="text-xs font-medium absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-destructive px-1 text-destructive-foreground tabular-nums">
                 {g.label}
               </span>
             )}

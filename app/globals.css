@@ -1,8 +1,8 @@
 /* This app's theme. The canvas brings its own layer (app/canvas/canvas.css):
    the tokens the editor offers, with fallback values. To make the canvas
    speak your design system, set your values in :root and .dark below (they
-   win over the fallbacks) and list the same tokens in app/canvas/tokens.json,
-   which the editor reads its options from. */
+   win over the fallbacks). The editor offers what app/canvas/tokens.json
+   lists, and the tokens in @theme here. */
 @import "tailwindcss";
 @import "./canvas/canvas.css";
 @import "tw-animate-css";

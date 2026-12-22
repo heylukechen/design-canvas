@@ -9,8 +9,8 @@ import * as React from "react"
 import { ImageUp } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { cn } from "@/lib/utils"
+import { Input } from "@/components/ui/input"
+import { Toggle } from "@/components/ui/toggle"
 
 import { resizeFrameTo, selectWhenMounted, setIgnoreAuto } from "./arrange"
 import { type CanvasComponent, components } from "./components-store"
@@ -26,7 +26,13 @@ import { SwapPicker } from "./swap-picker"
 import { dropTarget } from "./nesting"
 import type { PinH, PinV } from "./nest"
 import { notify } from "./notice"
-import { NumberField, Section, TokenSelect } from "./panel-fields"
+import {
+  CheckField,
+  NumberField,
+  Row,
+  Section,
+  TokenSelect,
+} from "./panel-fields"
 import {
   type AutoLayout,
   type CanvasShape,
@@ -110,18 +116,20 @@ export function PlacedExtras({ el }: { el: HTMLElement }) {
       {shape?.kind === "frame" && <FrameSection frame={shape} />}
       {shape?.kind !== "line" && (
         <Section title="Rotation">
-          <NumberField
-            wide
-            signed
-            prefix="°"
-            label="Rotation"
-            initial={round(rec.rot ?? 0)}
-            onCommit={(v) => {
-              const n = Number(v)
-              if (Number.isFinite(n))
-                patch(ent, { rot: n % 360 || undefined }, true)
-            }}
-          />
+          <div className="flex">
+            <NumberField
+              wide
+              signed
+              prefix="°"
+              label="Rotation"
+              initial={round(rec.rot ?? 0)}
+              onCommit={(v) => {
+                const n = Number(v)
+                if (Number.isFinite(n))
+                  patch(ent, { rot: n % 360 || undefined }, true)
+              }}
+            />
+          </div>
         </Section>
       )}
       {pinnable && (
@@ -187,26 +195,18 @@ function FrameSection({ frame }: { frame: CanvasShape }) {
           }}
         />
       )}
-      <label className="type-small flex items-center gap-2">
-        <Checkbox
-          checked={!!frame.clip}
-          onCheckedChange={(v) =>
-            shapes.update(
-              frame.id,
-              { clip: v === true ? true : undefined },
-              true
-            )
-          }
-        />
-        Clip content
-      </label>
-      <label className="type-small flex items-center gap-2">
-        <Checkbox
-          checked={!!grid}
-          onCheckedChange={(v) => setGrid(v === true ? {} : null)}
-        />
-        Layout grid
-      </label>
+      <CheckField
+        label="Clip content"
+        checked={!!frame.clip}
+        onChange={(on) =>
+          shapes.update(frame.id, { clip: on ? true : undefined }, true)
+        }
+      />
+      <CheckField
+        label="Layout grid"
+        checked={!!grid}
+        onChange={(on) => setGrid(on ? {} : null)}
+      />
       {grid && (
         <div className="grid grid-cols-3 gap-2">
           <NumberField
@@ -268,22 +268,22 @@ export function addPresetFrame(p: FramePreset) {
 export function FramePresetList() {
   return (
     <div className="flex flex-col gap-2 p-3">
-      <h3 className="type-overline text-muted-foreground">Frame</h3>
-      <p className="type-small text-muted-foreground">
+      <h3 className="text-xs font-medium text-muted-foreground">Frame</h3>
+      <p className="text-xs text-muted-foreground">
         Drag on the canvas to draw one, or start from a size:
       </p>
       {FRAME_PRESETS.map((p) => (
-        <button
+        <Button
           key={p.id}
-          type="button"
+          variant="outline"
           onClick={() => addPresetFrame(p)}
-          className="type-body-compact flex items-center justify-between rounded-md border border-border px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="justify-between font-normal"
         >
           {p.label}
-          <span className="type-small text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {p.w} × {p.h}
           </span>
-        </button>
+        </Button>
       ))}
     </div>
   )
@@ -440,19 +440,14 @@ function AutoSection({ frame, el }: { frame: CanvasShape; el: HTMLElement }) {
           />
         </>
       )}
-      <button
-        type="button"
-        aria-pressed={each}
-        onClick={() => setEach(!each)}
-        className={cn(
-          "type-small ml-[80px] w-fit rounded-md px-2 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-          each
-            ? "bg-brand-tint text-brand-tint-ink"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground"
-        )}
+      <Toggle
+        size="sm"
+        pressed={each}
+        onPressedChange={setEach}
+        className="ml-[80px] w-fit"
       >
         Each side
-      </button>
+      </Toggle>
       <TokenSelect
         label="Align"
         value={auto.align ?? "start"}
@@ -467,13 +462,11 @@ function AutoSection({ frame, el }: { frame: CanvasShape; el: HTMLElement }) {
         groups={[{ label: "Justify", items: JUSTIFIES }]}
         onChange={(id) => set({ justify: id as AutoLayout["justify"] })}
       />
-      <label className="type-small flex items-center gap-2">
-        <Checkbox
-          checked={!!auto.wrap}
-          onCheckedChange={(v) => set({ wrap: v === true ? true : undefined })}
-        />
-        Wrap
-      </label>
+      <CheckField
+        label="Wrap"
+        checked={!!auto.wrap}
+        onChange={(on) => set({ wrap: on ? true : undefined })}
+      />
       {(["W", "H"] as const).map((axis) => {
         const key = axis === "W" ? "sizeW" : "sizeH"
         return (
@@ -537,13 +530,11 @@ function AutoChildSection({ ent }: { ent: Entity }) {
     <Section title="In auto layout">
       {sizes && !rec.abs && fills("fillX", "Width")}
       {ent.store === "shape" && !rec.abs && fills("fillY", "Height")}
-      <label className="type-small flex items-center gap-2">
-        <Checkbox
-          checked={!!rec.abs}
-          onCheckedChange={(v) => setIgnoreAuto(ent, v === true)}
-        />
-        Ignore auto layout
-      </label>
+      <CheckField
+        label="Ignore auto layout"
+        checked={!!rec.abs}
+        onChange={(on) => setIgnoreAuto(ent, on)}
+      />
     </Section>
   )
 }
@@ -554,7 +545,7 @@ function ComponentSection({ rec }: { rec: CanvasComponent }) {
   if (!entry)
     return (
       <Section title="Component">
-        <span className="type-small text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           “{rec.kind}” isn’t in the library any more.
         </span>
       </Section>
@@ -565,7 +556,7 @@ function ComponentSection({ rec }: { rec: CanvasComponent }) {
     <Section title={entry.name}>
       <SwapPicker id={rec.id} kind={rec.kind} props={rec.props} />
       {rec.zoom && (
-        <div className="type-small flex items-center justify-between text-muted-foreground">
+        <div className="text-xs flex items-center justify-between text-muted-foreground">
           <span>Scaled {Math.round(rec.zoom * 100) / 100}×</span>
           <Button
             variant="ghost"
@@ -605,16 +596,12 @@ function ComponentSection({ rec }: { rec: CanvasComponent }) {
           )
         if (def.type === "boolean")
           return (
-            <label
+            <CheckField
               key={def.name}
-              className="type-small flex items-center gap-2"
-            >
-              <Checkbox
-                checked={value === true}
-                onCheckedChange={(v) => set(def.name, v === true)}
-              />
-              {def.label}
-            </label>
+              label={def.label}
+              checked={value === true}
+              onChange={(on) => set(def.name, on)}
+            />
           )
         return (
           <PropText
@@ -625,7 +612,7 @@ function ComponentSection({ rec }: { rec: CanvasComponent }) {
           />
         )
       })}
-      <span className="type-small text-muted-foreground">
+      <span className="text-xs text-muted-foreground">
         From {entry.importFrom}
       </span>
     </Section>
@@ -650,9 +637,8 @@ export function PropText({
   }
   const commit = () => draft !== value && onCommit(draft.slice(0, 300))
   return (
-    <label className="grid grid-cols-[72px_1fr] items-center gap-2">
-      <span className="type-small text-muted-foreground">{label}</span>
-      <input
+    <Row label={label}>
+      <Input
         value={draft}
         maxLength={300}
         aria-label={label}
@@ -662,9 +648,8 @@ export function PropText({
           if (e.key === "Enter") commit()
           if (e.key === "Escape") setDraft(value)
         }}
-        className="type-small h-8 min-w-0 rounded-md border border-border bg-transparent px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
-    </label>
+    </Row>
   )
 }
 
@@ -754,7 +739,7 @@ function FillImageSection({ shape }: { shape: CanvasShape }) {
       {fill ? (
         <>
           <span
-            className="type-small truncate text-muted-foreground"
+            className="text-xs truncate text-muted-foreground"
             title={fill.name}
           >
             {fill.name}
@@ -829,7 +814,7 @@ function TextListSection({ rec }: { rec: CanvasText }) {
           )
         }
       />
-      <span className="type-small text-muted-foreground">
+      <span className="text-xs text-muted-foreground">
         Each line is an item: ⇧Enter adds one while typing.
       </span>
     </Section>

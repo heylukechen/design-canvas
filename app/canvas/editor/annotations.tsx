@@ -3,6 +3,8 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 
+import { Textarea } from "@/components/ui/textarea"
+
 import {
   ANNOTATION_COLORS,
   annotations,
@@ -408,7 +410,7 @@ export function AnnotationsLayer() {
         return (
           <div
             key={a.id}
-            className={`type-small fixed z-[46] flex max-w-56 flex-col gap-1 rounded-md border-2 bg-background px-2 py-1 whitespace-pre-wrap text-foreground shadow-sm ${tool === "select" ? "pointer-events-auto" : "pointer-events-none"} ${annotations.selected === a.id ? "ring-2 ring-ring/50" : ""}`}
+            className={`text-xs fixed z-[46] flex max-w-56 flex-col gap-1 rounded-md border-2 bg-background px-2 py-1 whitespace-pre-wrap text-foreground shadow-sm ${tool === "select" ? "pointer-events-auto" : "pointer-events-none"} ${annotations.selected === a.id ? "ring-2 ring-ring/50" : ""}`}
             style={{
               left: at.x,
               top: at.y,
@@ -564,14 +566,14 @@ function NoteEditor({
     ref.current?.focus()
   }, [])
   return (
-    <textarea
+    <Textarea
       ref={ref}
       defaultValue={initial}
       aria-label="Note text"
       placeholder="Note…"
       rows={3}
       maxLength={1000}
-      className="type-small fixed z-[47] w-56 resize-none rounded-md border-2 bg-background px-2 py-1 text-foreground shadow-md outline-none"
+      className="fixed z-[47] w-56 resize-none border-2 bg-background shadow-md dark:bg-background"
       style={{ left: at.x, top: at.y, borderColor: color }}
       onKeyDown={(e) => {
         if (e.key === "Enter" && !e.shiftKey) {

@@ -217,7 +217,7 @@ export function BoxHandles({
     >
       {onRotate && (
         <div
-          className="pointer-events-auto absolute size-3 rounded-full border border-brand-from bg-background"
+          className="pointer-events-auto absolute size-3 rounded-full border border-foreground bg-background"
           style={{
             left: rect.x + rect.width / 2 - 6,
             top: rect.y - ROTATE_GAP - 6,
@@ -263,7 +263,7 @@ export function BoxHandles({
         .map((h) => (
           <div
             key={h.key}
-            className="pointer-events-auto absolute size-2.5 rounded-none border border-brand-from bg-background"
+            className="pointer-events-auto absolute size-2.5 rounded-none border border-foreground bg-background"
             style={{
               left: rect.x + (h.hx === 1 ? rect.width : 0) - 5,
               top: rect.y + (h.hy === 1 ? rect.height : 0) - 5,
@@ -332,7 +332,7 @@ export function LineHandles({
       {(["start", "end"] as const).map((end) => (
         <div
           key={end}
-          className="pointer-events-auto absolute size-2.5 rounded-full border border-brand-from bg-background"
+          className="pointer-events-auto absolute size-2.5 rounded-full border border-foreground bg-background"
           style={{
             left: ends[end].x - 5,
             top: ends[end].y - 5,

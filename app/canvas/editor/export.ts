@@ -2,7 +2,7 @@
 // the source: one section per source line, each change as from → to with the
 // token and the CSS it maps to.
 
-import { CANVAS_ITEMS } from "../registry"
+import { CARDS } from "../cards"
 import type { Annotation } from "./annotations-store"
 import {
   type AutoLayout,
@@ -21,8 +21,7 @@ import { shortSrc, type ChangeRecord } from "./editor-store"
 import { imageSrc, images, isImageSrc } from "./images-store"
 import { ownText } from "./own-text"
 
-const itemName = (id: string) =>
-  CANVAS_ITEMS.find((i) => i.id === id)?.name ?? id
+const itemName = (id: string) => CARDS.find((i) => i.id === id)?.name ?? id
 
 const css = (props: Record<string, string>) =>
   Object.entries(props)
@@ -296,7 +295,7 @@ function importsSection() {
     "## Bring in as live cards",
     "",
     "The designer brought these onto the canvas as references. Rebuild each as",
-    "a new canvas card (app/canvas/previews + registry) rendering the real",
+    "a new canvas card (a *.canvas.tsx file) rendering the real",
     "component, or design-system components, with mock data — not a copy of",
     "the snapshot markup.",
     "",
@@ -469,7 +468,8 @@ export function exportMarkdown(
     `# Canvas changes · ${when}`,
     "",
     "Edits made on /canvas. Apply each one at the source line given, using the",
-    "design-system class for the token (see app/canvas/tokens.json)",
+    "design-system class for the token (see app/canvas/tokens.json; one that",
+    "isn't there is in the app's Tailwind theme, so ocean-500 is bg-ocean-500)",
     "rather than an inline style. Line numbers are as they were at export; an",
     "edit on a line that renders several elements was made to all of them.",
     "In Claude Code, /apply-canvas-changes applies this list.",

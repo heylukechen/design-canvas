@@ -10,13 +10,17 @@ Nothing on the canvas writes to the code by itself. The export is the hand-off.
 | --- | --- |
 | `page.tsx` | The route: `CanvasHost` plus the editor (loaded lazily). `layout.tsx` gives it a next-themes provider for the light and dark switch (it steps aside if the app already has one). |
 | `canvas.css` | The canvas's layer of the theme, imported once by the app's global stylesheet: shadcn/ui's state variants, the colour and `type-*` tokens the editor names, and fallback values for them in `:where()`, so the app's own values win. |
-| `tokens.json` | **The tokens the editor offers** (colours, type, radius). Keep it in step with the CSS values. |
+| `tokens.json` | The tokens the editor offers (colours, type, radius), with the app's own from `app-theme.ts`. Keep it in step with the CSS values. |
+| `app-theme.ts` | **The app's own tokens.** Empty as written; `tooling/read-theme.cjs` fills it at build time from the Tailwind `@theme` of the app's stylesheet. `editor/tokens.ts` merges the two. |
 | `canvas-host.tsx` | Camera (pan, zoom, fit) and gestures. No editing. With it: `canvas-item.tsx` (a card's frame, copyable name and move handle), `canvas-controls.tsx` (the camera bar; the zoom level opens the zoom menu), `gestures.ts` (scroll and control checks), `camera.ts` (what the host and the editor share: the camera, the editor's insets, what a plain drag means, and the camera moves the editor asks for). |
-| `registry.tsx` | **The list of cards.** Each entry has an `id`, `name`, `render`, position and size. |
+| `cards.tsx` | **Every card**: `registry.tsx`'s, then those from the app's `*.canvas.tsx` files. `found-cards.ts` holds the files (empty as written; `tooling/find-cards.cjs` fills it at build time) and `place-cards.ts` gives new cards a free spot. |
+| `registry.tsx` | Cards listed by hand. Each entry has an `id`, `name`, `render`, position and size. |
 | `previews/` | The card components the registry renders, with mock data only. |
+| `boundary.tsx` | Shows a card's or component's error in its own place, so the rest of the canvas carries on. |
 | `layout-store.ts` | Saved camera and card positions (per page). |
 | `pages-store.ts` | The pages of the canvas, and the prefix each keeps its storage keys under. `use-canvas-items.ts` gives the cards a page shows. |
-| `library.tsx` | The shadcn/ui components the Assets tab can place: id, name, group, import path, props and how each renders and is written as JSX. |
+| `library.tsx` | The components the Assets tab can place: id, name, group, import path, props and how each renders and is written as JSX. `STOCK` is the shadcn/ui set; `withApp` adapts it to the app's own components and adds the rest of them. |
+| `app-components.ts` | **The app's own components.** Empty as written; `tooling/read-components.cjs` fills it at build time from `components/ui`, and points `library.tsx` at the app's files in place of the copies in `ui/`. |
 | `storage-keys.ts` | Every localStorage key and the image database name, in one place. |
 | `tooling/check-changes.mjs` | Run before a change list is applied (`/apply-canvas-changes` does it): says for each source line whether its JSX tag is still there, where it moved, or that it's gone, and lists each file's edits bottom-up. Node built-ins only. |
 | `tooling/source-tag-loader.cjs` | Turbopack loader that tags every JSX element with `data-src="file:line:col"` and `data-layer="<Tag>"`. Wired by `tooling/with-design-canvas.cjs`, the Next config wrapper: in `next dev` only, unless `NEXT_PUBLIC_CANVAS_EDITOR=1`. |
@@ -29,8 +33,8 @@ Nothing on the canvas writes to the code by itself. The export is the hand-off.
 | --- | --- |
 | Shell | `canvas-editor.tsx` (input: select, drag, keys, copy and paste, right-click; the selection outlines and size badge), `canvas-tools.tsx` (bottom tool bar, top View bar), `shortcuts.tsx` (the shortcuts sheet, `?`), `quick-actions.tsx` with `command-rank.ts` (⌘K / ⌘/ search for every command), `screen-sizes.tsx`, `tools-store.ts` (tool, mode, panels, rulers, camera read-out) |
 | Selecting, moving, resizing | `marquee.tsx` (drag on the empty canvas to select), `move.ts` (drag the selection, arrow-key nudge, landing in a frame or card), `snap.ts` with `snap-guides.tsx` (snapping and its guide lines), `handles.tsx` with `resize.ts` (resize handles, line ends, constraints) and `multi-resize.tsx` (a box round several elements or a group), `align.ts` with `align-row.tsx` (align, distribute, Tidy up), `spacing.ts` (smart spacing while dragging and Tidy up's maths), `scale.tsx` with `scale-fields.ts` (the Scale tool), `style-clipboard.ts` (copy and paste properties), `apply-control.ts` (a control's pick onto elements, the opacity keys, clearing edits that fight) with `control-pick.ts`, `hit-order.ts` (which overlapping layer a click picks), `frame-titles.tsx` (a frame's name above it), `entities.ts` (a canvas-made element: its store, element and record) |
-| Edits | `editor-store.ts` (selection, change records, undo and redo, restore and reapply), `edits-storage.ts` (saved records, validated), `controls.ts` (the panel's controls and their CSS), `tokens.ts` (options from `tokens.json`), `export.ts` (Markdown change list), `placed-history.ts` (undo for placed elements), `instances.ts` with `instance-section.tsx` (props-only editing of components in a card's code) |
-| Panels | `left-panel.tsx` (Layers — one list: canvas-made layers in stacking order (top first), then the cards; drag a layer to restack it or move it into a frame or card; rename, lock, hide); `pages-view.tsx` (Pages), `assets-view.tsx` (Assets: the library); `properties-panel.tsx` (panel shell and Properties) with `position-size.tsx`, `placed-extras.tsx` (rotation, constraints, frame, auto layout and component sections, frame presets), `image-section.tsx`, `changes-view.tsx` (Changes, Copy, Save) and `panel-fields.tsx` (token picker, custom values, number fields) |
+| Edits | `editor-store.ts` (selection, change records, undo and redo, restore and reapply), `edits-storage.ts` (saved records, validated), `controls.ts` (the panel's controls and their CSS), `tokens.ts` (options from `tokens.json` and the app's theme), `export.ts` (Markdown change list), `placed-history.ts` (undo for placed elements), `instances.ts` with `instance-section.tsx` (props-only editing of components in a card's code) |
+| Panels | `left-panel.tsx` (Layers — one list: canvas-made layers in stacking order (top first), then the cards; drag a layer to restack it or move it into a frame or card; rename, lock, hide); `pages-view.tsx` (Pages), `assets-view.tsx` (Assets: the library); `properties-panel.tsx` (panel shell and Properties) with `position-size.tsx`, `placed-extras.tsx` (rotation, constraints, frame, auto layout and component sections, frame presets), `image-section.tsx`, `changes-view.tsx` (Changes, Copy, Save) and `panel-fields.tsx` (token picker, custom values, number fields). `tooltips.tsx` shows any editor control's `title` quickly, with a shortcut in brackets set apart: "Undo (⌘Z)" |
 | Placed elements | `placed-store.ts` (shared store base, `trackPointer`), `texts-store.ts` with `canvas-texts.tsx`, `shapes-store.ts` with `canvas-shapes.tsx`, `images-store.ts` with `canvas-images.tsx`, `imports-store.ts` with `canvas-imports.tsx`, `components-store.ts` with `canvas-components.tsx` (library components) |
 | Nesting and arranging | `nest.ts` (parent, order, z, hidden and locked fields, plus shared validators), `nesting.ts` (render into a frame, card or the canvas; reapply edits on mount), `auto-layout.ts` (auto layout CSS), `stack.ts` (reordering), `frame-presets.ts`, `arrange.ts` with `arrange-menu.tsx` (group, frame, auto layout, stacking, select all, lock and hide, right-click menu), `clipboard.ts` (⌘C / ⌘V / ⌘D / ⌥-drag) |
 | Bringing things in | `snapshot.ts` (element to reference), `figma-paste.ts` (decodes a Figma ⌘C) |
@@ -78,7 +82,7 @@ Text, shapes (rectangle, ellipse, line, frame, group), images and references are
 - **Turning:** any layer but a line turns (`rot`) from the panel's ° field or the handle above it (⇧ snaps to 15°). Its resize handles turn with it and resize along its own axes (`resizeTurned`).
 - **Text:** a text made on the canvas can run over several lines (⇧Enter while typing; Enter finishes) and be a bulleted or numbered list (`list`; the markers are measured from where each line starts, so the words stay one plain text node). A card's own text stays one line.
 - **Library components:** placed from the Assets tab (⇧I; click, or drag onto the canvas, or ⌘K → Add …), each a real shadcn/ui component with props the panel changes (`components-store.ts`; undo is the store's). **Swap component** in the panel (a popover of the library drawn live, each with the props this one would keep; or ⌘K → Swap with …) turns it into another library entry in place — same spot, layer name and order — keeping the props both have (same name, or label / title; same kind; a choice only if the new one has that option) and the new entry's defaults for the rest (`swapProps` in `library.tsx`, `swapComponent`). One undo step. A placed component is always picked whole, never its insides (they're the library's, and Layers doesn't list them); it's live in Preview (E). The export lists each as JSX with its import.
-- **Components in a card's code** (a `<Badge>` in a preview, purple in Layers) are edited by their props too, not with style controls (`instances.ts`, `instance-section.tsx`). Opacity and typing over their text still work.
+- **Components in a card's code** (a `<Badge>` in a preview, a diamond in Layers) are edited by their props too, not with style controls (`instances.ts`, `instance-section.tsx`). Opacity and typing over their text still work.
   - **Library components:** the panel offers the props the library entry lists under `instance` (its component, and which of its props it takes at a call site). A change is a record with `prop` and no CSS, exported as `prop: variant="secondary"` on that line.
   - **How it reads and previews props:** the code's props are read from React's tree, which dev builds keep on each DOM node. A preview renders the component again with the new prop (`renderToStaticMarkup`) and copies over only the attributes that change: its classes, `data-variant`, `disabled`. A change to the markup inside the component doesn't preview.
   - **Other components** (icons, the app's own) show their plain props read-only; a note asks for anything else.
@@ -109,15 +113,44 @@ They're per browser. To share a page, use **View → Download this page**: it sa
 
 ## Common tasks
 
-**Add a card.** `CANVAS_ITEMS` in `registry.tsx` lists the cards written in code; everything else on a page is what people place there. To add one, write the component in `previews/` with mock data (`previews/example-card.tsx` is the example), then add an entry to `CANVAS_ITEMS`, giving it a new stable `id` and a readable `name`. The loader tags `previews/` in every build, so the editor works on it at once.
+**Add a card.** Put a `<name>.canvas.tsx` file anywhere in the app, next to the component it shows:
 
-Where there are such cards, a person can take one off a page with the ✕ beside its name, and put the cards back from View → **Code cards on this page** (the menu item shows only when the registry has cards). Which cards a page shows is kept with the page (`hidden` on the page in `pages-store.ts`), never in the registry: the registry says what cards exist.
+```tsx
+// components/pricing-table.canvas.tsx
+import { PricingTable } from "./pricing-table"
+
+export default function Card() {
+  return <PricingTable plans={[{ name: "Starter", price: 12 }]} />
+}
+
+export function Empty() {
+  return <PricingTable plans={[]} />
+}
+```
+
+Each exported component is a card: the default export is "Pricing table", the others "Pricing table · Empty", side by side. It shows up without a restart (a new top-level folder needs one). `export const card = { id, name, width, height }` sets any of those; the width is 360 if you don't.
+
+- A card renders in the browser only, with no providers from the app's layouts, so give it mock data and client-safe code. One that throws shows its error in its place.
+- Its `id` comes from the file's path, and saved positions key on it. Before you move or rename a file, set `card.id` to the old one to keep its place.
+- Cards are part of `/canvas` in a production build too.
+
+`CANVAS_ITEMS` in `registry.tsx` is the other way, for a card that needs a fixed first position: write the component in `previews/` and add an entry with a new stable `id`.
+
+Where there are such cards, a person can take one off a page with the ✕ beside its name, and put the cards back from View → **Code cards on this page** (the menu item shows only when there are cards). Which cards a page shows is kept with the page (`hidden` on the page in `pages-store.ts`), never in the code: the code says what cards exist.
 
 **Add a property control.**
 1. Add a `Control` to `CONTROLS` in `controls.ts`, using `colorControl`, `stepControl` or `keywordControl`. Its `section` places it in the panel.
 2. If it sets a CSS property that isn't already allowed, add the property to `PROPS` (and the value's shape to `VALUE`) in `edits-storage.ts`. Otherwise saved edits of it are dropped on reload.
 
-**Add a library component.** Read its source (`components/ui/<name>.tsx`), then add an entry to `LIBRARY` in `library.tsx`: an id, a capitalised name, the import path, only the props and variants that exist in the code, `render` and `jsx`. Nothing else changes — the Assets tab, the panel and the export read it.
+**Use the app's own components.** Nothing to do for those in `components/ui` or `src/components/ui`; `withDesignCanvas(config, { components: ["src/design-system"] })` reads other folders instead. `read-components.cjs` reads the source, not the types TypeScript works out:
+
+- **Props** come from `cva` variants, string unions, booleans and strings, in the file itself. A type imported from another file isn't followed, so that component isn't listed.
+- **A stock entry** (Button, Tabs) is drawn with the app's file when it exports the same names and isn't built on Base UI. Button, Badge and the like then take all their props from it; a compound one takes its variants.
+- **Any other component** gets an entry under "Your app" if it's the only one its file exports and needs nothing the panel can't write. For the rest, write a card.
+
+**Use the app's own tokens.** `read-theme.cjs` reads `@theme` in the stylesheet that imports Tailwind, and the files it imports. With the shipped `tokens.json`, the app's colours, type or radii replace the file's when it has enough of them (6 colours, 3 text sizes, 1 radius). With a `tokens.json` of your own (a changed `$meta.name`), the file's stay and the app's are added.
+
+**Add a stock library component.** Read its source (`components/ui/<name>.tsx`), then add an entry to `STOCK` in `library.tsx`: an id, a capitalised name, the import path, only the props and variants that exist in the code, `render` and `jsx`. Nothing else changes — the Assets tab, the panel and the export read it.
 
 **Add a placed-element kind.** Extend `PlacedStore` with a reader, render it with `hostOf` / `placeStyle` / `isLoose` and `usePlacedLayer()`, give it a `canvas-<kind>/` src and a `data-canvas-<kind>` marker, and add it everywhere the existing kinds are listed — grep for `data-canvas-component` and `components-store` to find them: the `PLACED` selectors (`nesting.ts`, `marquee.tsx`, `snap.ts`, `arrange.ts`, `multi-resize.tsx`, `clipboard.ts`), `entityOf` / `patch` / `flowKids` (`entities.ts`), `STORES` (`placed-history.ts`), `carry` (`move.ts`), the delete chains (`arrange.ts`, `canvas-editor.tsx`), `hitElement`, Layers (`left-panel.tsx`), `isPlacedSrc` (`editor-store.ts`), the export, and the storage key (`storage-keys.ts`, `pages-store.ts`).
 
@@ -150,15 +183,23 @@ pnpm test
 These run in Node with a stub browser (`test-setup.ts`). They cover:
 - the stored-record checks, Figma links, the vector path decoder and clipboard decoding;
 - custom values;
+- finding cards, reading the app's theme and its components (`tooling/*.test.ts`);
 - `PlacedStore` limits and saving, shape naming and frame removal;
 - undo steps, including a gesture's step being in place the moment it ends;
 - the maths of snapping, align and distribute, resizing by a handle and moving a line's end (`direct-manipulation.test.ts`).
+
+## The editor's own look
+
+The editor's UI is stock shadcn/ui, so it stays neutral beside your design. Build it from `components/ui/` (shared pieces are in `panel-fields.tsx`: `SearchField`, `NumberField`, `CheckField`, `RenameInput`), with shadcn's colour names (`foreground`, `muted`, `accent`) and Tailwind's text sizes, never the brand tokens. Two things to know:
+
+- **Marks on the canvas** (selection, handles, guides) use `foreground`; the selection keeps a gap of `background`, so it shows on a dark button too. Measuring and snapping use `destructive`. The annotation pens keep their colours.
+- **Inside the world** (a card's title, a reference's tag), spread `UNTAGGED` (`boundary.tsx`) onto a `components/ui` component. Those files carry source tags, and without it the canvas's own button would be a layer of the design.
 
 ## Window size and the right-click menu
 
 - **Narrow windows** (`tools-store.ts`, `canvas-tools.tsx`): the tool bar stays centred between the side panels but keeps clear of the zoom bar (bottom left) and inside the window. Below 800 px the zoom bar keeps only the zoom level, whose menu has the rest; below 640 px the Design / Annotate switch shows icons only.
 - **Side panels take turns** when the window can't fit both with 240 px of canvas between them (`roomForBoth`): the left panel closes so Properties shows, and opening it hides Properties until it's closed again. It reopens when the window widens, unless a panel was opened or closed in between.
-- **The right-click menu** (`arrange-menu.tsx`) is measured when it opens and flips above or left of the pointer when it doesn't fit, always staying inside the window. While it's open it has the keyboard, so Esc closes it and nothing else: a new window key handler must return early while `arrangeMenu.get()` is set, as the editor's and the annotations' do.
+- **The right-click menu** (`arrange-menu.tsx`) is a shadcn/ui dropdown menu opened at the pointer; it flips when it doesn't fit, always staying inside the window. While it's open it has the keyboard, so Esc closes it and nothing else: a new window key handler must return early while `arrangeMenu.get()` is set, as the editor's and the annotations' do.
 
 ## Shortcuts
 

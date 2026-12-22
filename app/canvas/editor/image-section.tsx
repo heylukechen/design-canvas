@@ -202,7 +202,7 @@ export function ImageSection({
       />
       <div className="flex items-center gap-2">
         <span
-          className="type-small min-w-0 flex-1 truncate text-muted-foreground"
+          className="text-xs min-w-0 flex-1 truncate text-muted-foreground"
           title={img?.name}
         >
           {img

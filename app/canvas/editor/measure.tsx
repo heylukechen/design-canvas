@@ -233,13 +233,13 @@ export function MeasureOverlay() {
           key={`s${i}`}
           className={
             s.kind === "padding"
-              ? "absolute flex items-center justify-center bg-brand-from/15"
+              ? "absolute flex items-center justify-center bg-foreground/15"
               : "absolute flex items-center justify-center bg-[repeating-linear-gradient(45deg,var(--destructive)_0_1px,transparent_1px_5px)] opacity-60"
           }
           style={{ left: s.x, top: s.y, width: s.w, height: s.h }}
         >
           {s.label && Math.min(s.w, s.h) >= 12 && (
-            <span className="type-label-2xs rounded-sm bg-background/90 px-0.5 text-foreground tabular-nums">
+            <span className="text-xs font-medium rounded-sm bg-background/90 px-0.5 whitespace-nowrap text-foreground tabular-nums">
               {s.label}
             </span>
           )}
@@ -252,7 +252,7 @@ export function MeasureOverlay() {
           style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
         >
           {b.label && (
-            <span className="type-label-2xs absolute -bottom-5 left-0 rounded-sm bg-destructive px-1 whitespace-nowrap text-destructive-foreground tabular-nums">
+            <span className="text-xs font-medium absolute -bottom-5 left-0 rounded-sm bg-destructive px-1 whitespace-nowrap text-destructive-foreground tabular-nums">
               {b.label}
             </span>
           )}
@@ -270,7 +270,7 @@ export function MeasureOverlay() {
                 : { left: l.x1, top: l.y1, width: 1, height: l.y2 - l.y1 }
             }
           >
-            <span className="type-label-2xs rounded-sm bg-destructive px-1 whitespace-nowrap text-destructive-foreground tabular-nums">
+            <span className="text-xs font-medium rounded-sm bg-destructive px-1 whitespace-nowrap text-destructive-foreground tabular-nums">
               {l.label}
             </span>
           </div>

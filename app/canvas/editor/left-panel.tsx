@@ -19,7 +19,6 @@ import {
   Lock,
   LockOpen,
   PenLine,
-  Search,
   Rows3,
   Shapes,
   Square,
@@ -29,6 +28,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
 import { useCanvasItems } from "../use-canvas-items"
@@ -48,6 +48,7 @@ import { shapes } from "./shapes-store"
 import { texts } from "./texts-store"
 import { AssetsView } from "./assets-view"
 import { PagesView } from "./pages-view"
+import { RenameInput, SearchField } from "./panel-fields"
 import { editor, srcOf } from "./editor-store"
 import { images } from "./images-store"
 import { ownText } from "./own-text"
@@ -78,60 +79,48 @@ export function LeftPanel() {
   return (
     <aside
       aria-label="Layers and assets"
-      className="fixed bottom-16 z-50 flex flex-col overflow-hidden rounded-[10px] border border-border bg-background text-foreground shadow-md"
+      className="fixed bottom-16 z-50 flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-md"
       style={{ left: side, top, width: LEFT_PANEL }}
     >
-      <header className="flex items-center gap-1 border-b border-border px-2 py-1.5">
-        <div
-          role="tablist"
-          aria-label="Left panel"
-          className="flex flex-1 gap-0.5"
-        >
-          {(["layers", "assets"] as const).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => tools.setLeftPanel(t)}
-              className={cn(
-                "type-label-sm rounded-md px-2 py-1 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                tab === t
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
+      <Tabs
+        value={tab}
+        onValueChange={(t) => tools.setLeftPanel(t as typeof tab)}
+        className="min-h-0 flex-1 gap-0"
+      >
+        <header className="flex items-center gap-1 border-b border-border px-2 py-1.5">
+          <TabsList>
+            <TabsTrigger value="layers">Layers</TabsTrigger>
+            <TabsTrigger value="assets">Assets</TabsTrigger>
+          </TabsList>
+          <span className="flex-1" />
+          {tab === "layers" && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Collapse all layers"
+              title="Collapse all"
+              onClick={() => collapseAll.current?.()}
             >
-              {t === "layers" ? "Layers" : "Assets"}
-            </button>
-          ))}
-        </div>
-        {tab === "layers" && (
+              <ListCollapse />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Collapse all layers"
-            title="Collapse all"
-            onClick={() => collapseAll.current?.()}
+            aria-label="Close panel"
+            onClick={() => tools.setLeftPanel(null)}
           >
-            <ListCollapse />
+            <X />
           </Button>
-        )}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Close panel"
-          onClick={() => tools.setLeftPanel(null)}
-        >
-          <X />
-        </Button>
-      </header>
-      {tab === "assets" ? (
-        <AssetsView />
-      ) : (
-        <>
+        </header>
+        <TabsContent value="assets" className="flex min-h-0 flex-col">
+          <AssetsView />
+        </TabsContent>
+        <TabsContent value="layers" className="flex min-h-0 flex-col">
           <PagesView />
           <LayersView />
-        </>
-      )}
+        </TabsContent>
+      </Tabs>
     </aside>
   )
 }
@@ -227,25 +216,13 @@ function LayerIcon({ el }: { el: HTMLElement }) {
   const layer = el.getAttribute("data-layer") ?? el.tagName.toLowerCase()
   const kind = kindOf(el)
   const cls = "size-3.5 shrink-0 text-muted-foreground"
-  if (layer === "Snapshot")
-    return <Camera className={cn(cls, "text-warning")} aria-hidden />
-  if (layer === "Figma frame")
-    return <FigmaIcon className={cn(cls, "text-warning")} aria-hidden />
+  if (layer === "Snapshot") return <Camera className={cls} aria-hidden />
+  if (layer === "Figma frame") return <FigmaIcon className={cls} aria-hidden />
   if (layer === "Image") return <ImageIcon className={cls} aria-hidden />
   if (kind === "component")
-    return (
-      <Component
-        className={cn(cls, "text-violet-700 dark:text-violet-300")}
-        aria-hidden
-      />
-    )
+    return <Component className={cn(cls, "text-foreground")} aria-hidden />
   if (isComponent(el, layer))
-    return (
-      <Diamond
-        className={cn(cls, "text-violet-700 dark:text-violet-300")}
-        aria-hidden
-      />
-    )
+    return <Diamond className={cn(cls, "text-foreground")} aria-hidden />
   if (isText(el, layer)) return <Type className={cls} aria-hidden />
   if (kind === "vector") return <PenLine className={cls} aria-hidden />
   if (kind === "ellipse") return <Circle className={cls} aria-hidden />
@@ -513,14 +490,14 @@ function LayersView() {
             data-drop={drop?.key === n.key ? drop.how : undefined}
             onPointerDown={(e) => startDrag(n, e)}
             className={cn(
-              "data-[drop=after]:shadow-[inset_0_-2px_0_0_var(--brand-from)] data-[drop=before]:shadow-[inset_0_2px_0_0_var(--brand-from)] data-[drop=into]:ring-1 data-[drop=into]:ring-brand-from",
-              "group/row type-small flex h-8 w-max min-w-full shrink-0 cursor-default items-center gap-2 rounded-md pr-2 whitespace-nowrap select-none",
+              "data-[drop=after]:shadow-[inset_0_-2px_0_0_var(--foreground)] data-[drop=before]:shadow-[inset_0_2px_0_0_var(--foreground)] data-[drop=into]:ring-1 data-[drop=into]:ring-foreground",
+              "group/row text-xs flex h-8 w-max min-w-full shrink-0 cursor-default items-center gap-2 rounded-md pr-2 whitespace-nowrap select-none",
               ent?.rec.hidden && "text-muted-foreground",
               isSel
-                ? "bg-brand-tint text-brand-tint-ink"
+                ? "bg-accent text-accent-foreground"
                 : holds.has(n.key)
-                  ? "bg-brand-tint/40 hover:bg-brand-tint/60"
-                  : "hover:bg-muted"
+                  ? "bg-accent/40 hover:bg-accent/60"
+                  : "hover:bg-accent/50"
             )}
             style={{ paddingLeft: 6 + depth * 16 }}
             onClick={(e) => !justDragged.current && pick(n.el, e.shiftKey)}
@@ -541,28 +518,19 @@ function LayersView() {
             />
             <LayerIcon el={n.el} />
             {renaming === n.key && (
-              <input
-                autoFocus
-                defaultValue={layer}
-                aria-label="Layer name"
-                maxLength={60}
-                onFocus={(e) => e.currentTarget.select()}
-                onClick={(e) => e.stopPropagation()}
-                onDoubleClick={(e) => e.stopPropagation()}
-                onBlur={(e) => rename(e.currentTarget.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") rename(e.currentTarget.value)
-                  if (e.key === "Escape") setRenaming(null)
-                }}
-                className="type-small h-6 w-40 rounded-sm bg-background px-1 text-foreground ring-1 ring-brand-from outline-none"
+              <RenameInput
+                value={layer}
+                label="Layer name"
+                onRename={rename}
+                onCancel={() => setRenaming(null)}
+                className="w-40"
               />
             )}
             <span
               className={cn(
                 "max-w-72 truncate",
                 renaming === n.key && "hidden",
-                isComponent(n.el, layer) &&
-                  "text-violet-700 dark:text-violet-300"
+                isComponent(n.el, layer) && "font-medium"
               )}
             >
               {["Image", "Snapshot", "Figma frame"].includes(layer)
@@ -605,27 +573,20 @@ function LayersView() {
 
   return (
     <>
-      <label className="mx-2 mt-2 flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2 focus-within:ring-2 focus-within:ring-ring/50">
-        <Search
-          className="size-3.5 shrink-0 text-muted-foreground"
-          aria-hidden
-        />
-        <input
-          data-layers-search
-          type="search"
-          value={query}
-          placeholder="Search layers (⌘F)"
-          aria-label="Search layers"
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setQuery("")
-              e.currentTarget.blur()
-            }
-          }}
-          className="type-small min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
-        />
-      </label>
+      <SearchField
+        data-layers-search
+        className="mx-2 mt-2"
+        value={query}
+        placeholder="Search layers (⌘F)"
+        aria-label="Search layers"
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setQuery("")
+            e.currentTarget.blur()
+          }
+        }}
+      />
       <div
         ref={list}
         role="tree"
@@ -651,11 +612,11 @@ function LayersView() {
                 data-layer-key={c.key}
                 data-drop={drop?.key === c.key ? drop.how : undefined}
                 className={cn(
-                  "data-[drop=into]:ring-1 data-[drop=into]:ring-brand-from",
-                  "type-label-sm flex h-8 w-max min-w-full shrink-0 cursor-default items-center gap-2 rounded-md pr-3 pl-1.5 whitespace-nowrap select-none",
+                  "data-[drop=into]:ring-1 data-[drop=into]:ring-foreground",
+                  "text-sm font-medium flex h-8 w-max min-w-full shrink-0 cursor-default items-center gap-2 rounded-md pr-3 pl-1.5 whitespace-nowrap select-none",
                   holds.has(c.key)
-                    ? "bg-brand-tint/40 hover:bg-brand-tint/60"
-                    : "hover:bg-muted"
+                    ? "bg-accent/40 hover:bg-accent/60"
+                    : "hover:bg-accent/50"
                 )}
                 onClick={() => {
                   toggle(c.key)
@@ -695,8 +656,9 @@ function LayerToggle({
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-xs"
       aria-label={label}
       aria-pressed={on}
       title={label}
@@ -706,12 +668,12 @@ function LayerToggle({
       }}
       onDoubleClick={(e) => e.stopPropagation()}
       className={cn(
-        "flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 [&_svg]:size-3.5",
+        "text-muted-foreground focus-visible:opacity-100",
         !on && "opacity-0 group-hover/row:opacity-100"
       )}
     >
       {children}
-    </button>
+    </Button>
   )
 }
 
@@ -726,20 +688,17 @@ function Chevron({
 }) {
   if (!show) return <span className="size-4 shrink-0" />
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-xs"
       aria-label={open ? "Collapse" : "Expand"}
-      className="flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+      className="size-4 text-muted-foreground"
       onClick={(e) => {
         e.stopPropagation()
         onClick()
       }}
     >
-      {open ? (
-        <ChevronDown className="size-3.5" />
-      ) : (
-        <ChevronRight className="size-3.5" />
-      )}
-    </button>
+      {open ? <ChevronDown /> : <ChevronRight />}
+    </Button>
   )
 }

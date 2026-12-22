@@ -37,6 +37,16 @@ import {
 import { useTheme } from "next-themes"
 import * as React from "react"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -50,11 +60,12 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { cn } from "@/lib/utils"
+import { Separator } from "@/components/ui/separator"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 import { publishViewInsets } from "../camera"
 import { pages } from "../pages-store"
-import { CANVAS_ITEMS } from "../registry"
+import { CARDS } from "../cards"
 import { AnnotationsLayer } from "./annotations"
 import {
   ANNOTATION_COLORS,
@@ -107,7 +118,7 @@ export function CanvasTools() {
       .live()[0]
       ?.closest("[data-canvas-item]")
       ?.getAttribute("data-canvas-item") ??
-    (pages.showsCards() ? CANVAS_ITEMS[0]?.id : undefined) ??
+    (pages.showsCards() ? CARDS[0]?.id : undefined) ??
     null
   const design = tools.mode === "design"
   // Centred between the side panels, or over the window when it doesn't fit
@@ -198,7 +209,10 @@ export function CanvasTools() {
             tools.showSizes(tools.sizesItem ? null : itemOfSelection())
           }
         />
-        <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+        <Separator
+          orientation="vertical"
+          className="mx-1 h-5 data-vertical:self-center"
+        />
         <ToolButton
           pressed={!editor.enabled}
           onClick={() => editor.setEnabled(!editor.enabled)}
@@ -224,7 +238,7 @@ export function CanvasTools() {
           <Keyboard />
         </ToolButton>
         {design && editor.enabled && (
-          <span className="type-small px-2 whitespace-nowrap text-muted-foreground">
+          <span className="text-xs px-2 whitespace-nowrap text-muted-foreground">
             {tools.measuring ? "Measuring" : "⌥ measure"}
           </span>
         )}
@@ -241,50 +255,39 @@ export function CanvasTools() {
         role="toolbar"
         aria-label="Tools"
         ref={tray}
-        className="fixed bottom-3 z-50 flex -translate-x-1/2 items-center gap-0.5 rounded-[10px] border border-border bg-background p-1 shadow-md"
+        className="fixed bottom-3 z-50 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-border bg-background p-1 shadow-md"
         style={{
           // Centred, but clear of the zoom bar and inside the window.
           left: `clamp(${bottom.zoomRight + 8 + bottom.half}px, ${centre}, 100vw - ${12 + bottom.half}px)`,
         }}
       >
         {design ? <DesignTools /> : <AnnotateTools />}
-        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
-        <div
-          role="radiogroup"
+        <Separator
+          orientation="vertical"
+          className="mx-1 h-5 data-vertical:self-center"
+        />
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
           aria-label="Mode"
-          className="flex rounded-lg bg-muted p-0.5"
+          value={tools.mode}
+          // Pressing the one that's on would turn it off: one always is.
+          onValueChange={(m) => m && tools.setMode(m as typeof tools.mode)}
         >
-          {(["design", "annotate"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={tools.mode === m}
-              title={
-                m === "design"
-                  ? "Design: make and change elements"
-                  : "Annotate: leave feedback"
-              }
-              onClick={() => tools.setMode(m)}
-              className={cn(
-                "type-label-sm flex h-7 items-center gap-1.5 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                tools.mode === m
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {m === "design" ? (
-                <Shapes className="size-3.5" />
-              ) : (
-                <MessageSquare className="size-3.5" />
-              )}
-              {/* Icons only in a narrow window, to leave the zoom bar room. */}
-              <span className="max-[640px]:sr-only">
-                {m === "design" ? "Design" : "Annotate"}
-              </span>
-            </button>
-          ))}
-        </div>
+          <ToggleGroupItem
+            value="design"
+            title="Design: make and change elements"
+          >
+            <Shapes />
+            {/* Icons only in a narrow window, to leave the zoom bar room. */}
+            <span className="max-[640px]:sr-only">Design</span>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="annotate" title="Annotate: leave feedback">
+            <MessageSquare />
+            <span className="max-[640px]:sr-only">Annotate</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
     </>
   )
@@ -367,13 +370,14 @@ function DesignTools() {
         </ToolButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon"
               aria-label="More shapes"
-              className="flex h-9 w-4 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="w-4 text-muted-foreground"
             >
               <ChevronDown className="size-3" />
-            </button>
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-44">
             {SHAPE_TOOLS.map((t) => (
@@ -428,14 +432,9 @@ function ViewMenu({ onSizes }: { onSizes: () => void }) {
   React.useSyncExternalStore(pages.subscribe, pages.getVersion, () => 0)
   const { theme, setTheme } = useTheme()
   const fileInput = React.useRef<HTMLInputElement>(null)
-  const open = async (file: File | undefined) => {
-    if (!file) return
-    if (
-      !window.confirm(
-        "Open this canvas file? It replaces the canvas in this browser — download yours first to keep it."
-      )
-    )
-      return
+  // Picked, and waiting for a yes: opening it replaces this page.
+  const [picked, setPicked] = React.useState<File | null>(null)
+  const open = async (file: File) => {
     const problem = await openCanvasFile(file)
     if (problem) notify(problem)
   }
@@ -449,7 +448,7 @@ function ViewMenu({ onSizes }: { onSizes: () => void }) {
         aria-hidden
         tabIndex={-1}
         onChange={(e) => {
-          void open(e.target.files?.[0])
+          setPicked(e.target.files?.[0] ?? null)
           e.target.value = ""
         }}
       />
@@ -461,7 +460,7 @@ function ViewMenu({ onSizes }: { onSizes: () => void }) {
             <ChevronDown className="size-3 text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-52">
+        <DropdownMenuContent align="start" className="w-72">
           <DropdownMenuCheckboxItem
             checked={tools.rulers}
             onCheckedChange={tools.toggleRulers}
@@ -486,8 +485,8 @@ function ViewMenu({ onSizes }: { onSizes: () => void }) {
             Layout grids
             <DropdownMenuShortcut>⇧G</DropdownMenuShortcut>
           </DropdownMenuCheckboxItem>
-          {/* Only where there are cards written in code (registry.tsx). */}
-          {CANVAS_ITEMS.length > 0 && (
+          {/* Only where there are cards written in code (cards.tsx). */}
+          {CARDS.length > 0 && (
             <DropdownMenuCheckboxItem
               checked={pages.current.cards}
               onCheckedChange={(on) => pages.setCards(pages.current.id, on)}
@@ -530,6 +529,31 @@ function ViewMenu({ onSizes }: { onSizes: () => void }) {
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <AlertDialog
+        open={!!picked}
+        onOpenChange={(on) => !on && setPicked(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Open this canvas file?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It replaces the canvas in this browser. Download yours first to
+              keep it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (picked) void open(picked)
+                setPicked(null)
+              }}
+            >
+              Open file
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }
@@ -575,23 +599,26 @@ function AnnotateTools() {
       ))}
       {tools.annotate && (
         <>
-          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+          <Separator
+            orientation="vertical"
+            className="mx-1 h-5 data-vertical:self-center"
+          />
           {(Object.keys(ANNOTATION_COLORS) as AnnotationColor[]).map((c) => (
-            <button
+            <Button
               key={c}
-              type="button"
+              variant={annotations.color === c ? "secondary" : "ghost"}
+              size="icon"
               aria-label={`Annotation colour: ${c}`}
               aria-pressed={annotations.color === c}
               title={c}
               onClick={() => annotations.setColor(c)}
-              className={cn(
-                "mx-0.5 size-5 rounded-full border-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                annotations.color === c
-                  ? "border-foreground"
-                  : "border-transparent"
-              )}
-              style={{ background: ANNOTATION_COLORS[c] }}
-            />
+            >
+              <span
+                aria-hidden
+                className="size-4 rounded-full"
+                style={{ background: ANNOTATION_COLORS[c] }}
+              />
+            </Button>
           ))}
           {annotations.list.length > 0 && (
             <ToolButton
@@ -620,24 +647,19 @@ function ToolButton({
   onClick: () => void
   label: string
   shortcut?: string
-  /** The bottom tool bar's larger, Figma-sized buttons. */
+  /** One of the bottom bar's tools, of which one is in hand. */
   big?: boolean
   children: React.ReactNode
 }) {
   return (
     <Button
-      variant="ghost"
-      size={big ? "icon" : "sm"}
+      // The tool in hand is filled; a view switch that's on is only tinted.
+      variant={!pressed ? "ghost" : big ? "default" : "secondary"}
+      size="icon"
       aria-label={label}
       aria-pressed={pressed}
       title={shortcut ? `${label} (${shortcut})` : label}
       onClick={onClick}
-      className={cn(
-        pressed &&
-          (big
-            ? "bg-brand-solid text-brand-solid-foreground hover:bg-brand-solid hover:text-brand-solid-foreground"
-            : "bg-muted text-foreground")
-      )}
     >
       {children}
     </Button>
@@ -651,6 +673,6 @@ const HIDDEN_CSS = `[data-canvas-hidden] { display: none !important; }`
 // Every tagged preview element outlined, so the structure shows through.
 const XRAY_CSS = `
 [data-canvas-item] [data-src], [data-canvas-copy] [data-src] {
-  outline: 1px solid color-mix(in oklab, var(--brand-from) 70%, transparent);
+  outline: 1px solid color-mix(in oklab, var(--foreground) 50%, transparent);
   outline-offset: -1px;
 }`

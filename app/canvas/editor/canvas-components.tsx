@@ -25,6 +25,7 @@ import {
   usePlacedLayer,
 } from "./nesting"
 import { onFrameRemoved, shapes } from "./shapes-store"
+import { Boundary } from "../boundary"
 import { libraryEntry, swapProps, withDefaults } from "../library"
 
 /**
@@ -175,9 +176,15 @@ export function CanvasComponentsLayer() {
               }
             >
               {entry ? (
-                entry.render(withDefaults(entry, c.props))
+                // Keyed, so changing the prop that broke it tries again.
+                <Boundary
+                  key={`${c.kind}:${JSON.stringify(c.props)}`}
+                  name={entry.name}
+                >
+                  {entry.render(withDefaults(entry, c.props))}
+                </Boundary>
               ) : (
-                <span className="type-small rounded-md border border-dashed border-border px-2 py-1 text-muted-foreground">
+                <span className="text-xs rounded-md border border-dashed border-border px-2 py-1 text-muted-foreground">
                   Unknown component “{c.kind}”
                 </span>
               )}

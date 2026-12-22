@@ -30,4 +30,3 @@ export const figmaRawKey = (id: string) => `${PREFIX}figma-raw:${id}`
 
 /** IndexedDB database and store for image files. */
 export const IMAGE_DB = { name: "design-canvas", store: "images" }
-

@@ -2,6 +2,8 @@
 
 import * as React from "react"
 
+import { Alert, AlertTitle } from "@/components/ui/alert"
+
 // A short notice above the tool bar: why something didn't happen (the
 // selection can't be grouped, a store is full, storage wouldn't save).
 // One at a time; it clears itself.
@@ -31,11 +33,11 @@ export function CanvasNotice() {
   )
   if (!shown) return null
   return (
-    <div
+    <Alert
       role="status"
-      className="type-small fixed bottom-16 left-1/2 z-[60] max-w-md -translate-x-1/2 rounded-lg bg-foreground px-3 py-2 text-background shadow-lg"
+      className="fixed bottom-16 left-1/2 z-[60] w-fit max-w-md -translate-x-1/2 shadow-md"
     >
-      {shown}
-    </div>
+      <AlertTitle>{shown}</AlertTitle>
+    </Alert>
   )
 }

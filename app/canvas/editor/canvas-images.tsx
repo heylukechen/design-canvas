@@ -280,10 +280,10 @@ export function CanvasImagesLayer() {
         )}
       {dragging && (
         <div
-          className="pointer-events-none fixed inset-2 z-[48] flex items-start justify-center rounded-[10px] border-2 border-dashed border-brand-from bg-brand-from/5 pt-20"
+          className="pointer-events-none fixed inset-2 z-[48] flex items-start justify-center rounded-lg border-2 border-dashed border-foreground bg-foreground/5 pt-20"
           aria-hidden
         >
-          <span className="type-label-md rounded-md bg-background px-3 py-1.5 shadow-md">
+          <span className="text-sm font-medium rounded-md bg-background px-3 py-1.5 shadow-md">
             Drop images on the canvas to add them — on an image to replace it
           </span>
         </div>
