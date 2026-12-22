@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "A pan-and-zoom canvas of live React components with a Figma-like editor on top. Edits export as a Markdown change list.",
   "license": "MIT",
+  "repository": "github:heylukechen/design-canvas",
   "type": "module",
   "private": true,
   "bin": {
@@ -13,6 +14,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "demo": "DEMO=1 NEXT_PUBLIC_CANVAS_EDITOR=1 next build",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.canvas.config.ts"

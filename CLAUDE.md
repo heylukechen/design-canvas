@@ -14,6 +14,7 @@ Package manager is pnpm (Node 20+).
 
 - `pnpm dev`: dev server at http://localhost:3000/canvas (Turbopack). Only dev mode enables Changes → Save.
 - `pnpm build`: production build. It leaves out the editor and the source tags (`/canvas` is read-only); `NEXT_PUBLIC_CANVAS_EDITOR=1 pnpm build` keeps them.
+- `pnpm demo`: the public demo as static files in `out/`, editor on (`DEMO=1` in `next.config.ts`; `DEMO_BASE_PATH` for a subfolder). `.github/workflows/demo.yml` publishes it to GitHub Pages. Its cards are `components/examples/` and the example card.
 - `pnpm test`: Vitest, `vitest run --config vitest.canvas.config.ts`.
 - `pnpm test app/canvas/editor/spacing.test.ts`: run one file. Add `-t "<name>"` to run one test.
 - `pnpm typecheck`: runs `tsc --noEmit`.
